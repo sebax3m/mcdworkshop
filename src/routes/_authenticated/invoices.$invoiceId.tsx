@@ -46,7 +46,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
-const GST_RATE = 0.15;
+import { GST_RATE, displayedPrice, storedPrice, gstBreakdown, pricingNotice } from "@/lib/gst-pricing";
 // Amounts on the invoice are GST-inclusive. The GST line shows the embedded portion.
 const LABOUR_RATE = 130;
 
@@ -97,8 +97,10 @@ function EditableNumber({
   step = "0.01",
   trim = false,
   className = "",
+  insurance = false,
 }: {
   value: number;
+  insurance?: boolean;
   onCommit: (n: number) => void | Promise<void>;
   prefix?: string;
   suffix?: string;
@@ -108,7 +110,7 @@ function EditableNumber({
   className?: string;
 }) {
   const fmt = (n: number) => {
-    const s = n.toFixed(decimals);
+    const s = (insurance ? displayedPrice(n, true) : n).toFixed(decimals);
     return trim && s.includes(".") ? s.replace(/\.?0+$/, "") : s;
   };
   const [editing, setEditing] = useState(false);
@@ -116,7 +118,7 @@ function EditableNumber({
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!editing) setDraft(fmt(value));
-  }, [value, editing, decimals]);
+  }, [value, editing, decimals, insurance]);
   useEffect(() => {
     if (editing) inputRef.current?.select();
   }, [editing]);
@@ -124,7 +126,8 @@ function EditableNumber({
   function commit() {
     setEditing(false);
     const n = Number(draft);
-    if (!isNaN(n) && Math.abs(n - value) > 1e-6) onCommit(n);
+    const displayed = insurance ? displayedPrice(value, true) : value;
+    if (!isNaN(n) && Math.abs(n - displayed) > 1e-6) onCommit(storedPrice(n, insurance));
   }
 
   if (editing) {
@@ -1113,7 +1116,9 @@ function InvoiceDetail() {
     Number(inv.labour_total),
     Number(inv.parts_total),
   );
-  const subtotalEx = Number(inv.total) / (1 + GST_RATE);
+  const subtotalEx = gstBreakdown(Number(inv.total), Number(inv.gst)).subtotal;
+  const priceLabel = isInsurance ? "excl GST" : "incl GST";
+  const shown = (value: number) => displayedPrice(value, isInsurance);
 
   /* --- WOF / Rego on the invoice -------------------------------------------
      The compliance dates recorded on the bike are printed under "Motorcycle". */
@@ -1440,6 +1445,7 @@ function InvoiceDetail() {
       >
 
       <div ref={sheetRef} className="card-surface invoice-sheet overflow-hidden">
+        <div className="border-b border-primary/30 bg-primary/10 px-6 py-2 text-xs font-semibold text-foreground">{pricingNotice(isInsurance)}</div>
         {/* Letterhead — the logo is the strongest brand element, so it leads */}
         <div data-invoice-header className="bg-background border-b-2 border-border px-6 pt-3 pb-4 text-foreground">
           <div className="flex items-start justify-between gap-6">
@@ -1702,8 +1708,8 @@ function InvoiceDetail() {
                       const desc =
                         savedDesc ??
                         (hourly
-                          ? `Workshop labour · $${rate}/hr (incl. GST)`
-                          : `${title} · $${rate.toFixed(2)} each (incl. GST)`);
+                          ? `Workshop labour · $${shown(rate).toFixed(2)}/hr (${priceLabel})`
+                          : `${title} · $${shown(rate).toFixed(2)} each (${priceLabel})`);
 
                       const deltaLabel =
                         !hourly || Math.abs(delta) < 0.01
@@ -1756,7 +1762,7 @@ function InvoiceDetail() {
                             <EditableNumber
                               value={rate}
                               onCommit={(n) => updateLabour({ unit: n })}
-                              prefix="$"
+                              prefix="$" insurance={isInsurance}
                             />
                             {!hasDiscount && (
                               <button
@@ -1795,7 +1801,7 @@ function InvoiceDetail() {
                                 <EditableNumber
                                   value={Number(inv.labour_total)}
                                   onCommit={(n) => updateLabour({ amount: n })}
-                                  prefix="$"
+                                  prefix="$" insurance={isInsurance}
                                   className={
                                     labourDisc > 0
                                       ? "text-[0.625rem] text-muted-foreground line-through"
@@ -1804,9 +1810,9 @@ function InvoiceDetail() {
                                 />
                                 {labourDisc > 0 && (
                                   <div className="tabular-nums">
-                                    ${labourNetAmount.toFixed(2)}
+                                    ${shown(labourNetAmount).toFixed(2)}
                                     <div className="text-[0.625rem] text-emerald-500 font-semibold">
-                                      −${(Number(inv.labour_total) - labourNetAmount).toFixed(2)} ({labourDisc}% off)
+                                      −${shown(Number(inv.labour_total) - labourNetAmount).toFixed(2)} ({labourDisc}% off)
                                     </div>
                                   </div>
                                 )}
@@ -1904,7 +1910,7 @@ function InvoiceDetail() {
                           <td className="py-1.5 pl-3 pr-6 text-right align-top tabular-nums">
                             <EditableNumber
                               value={unit}
-                              prefix="$"
+                              prefix="$" insurance={isInsurance}
                               onCommit={(n) => updatePart(p.id, { retail: n })}
                             />
                             {!hasDiscount && (
@@ -1948,13 +1954,13 @@ function InvoiceDetail() {
                               <div className="text-right">
                                 {disc > 0 && (
                                   <div className="text-[0.625rem] text-muted-foreground line-through tabular-nums">
-                                    ${gross.toFixed(2)}
+                                    ${shown(gross).toFixed(2)}
                                   </div>
                                 )}
-                                <span className="tabular-nums">${net.toFixed(2)}</span>
+                                <span className="tabular-nums">${shown(net).toFixed(2)}</span>
                                 {disc > 0 && (
                                   <div className="text-[0.625rem] text-emerald-500 font-semibold">
-                                    −${(gross - net).toFixed(2)} ({disc}% off)
+                                    −${shown(gross - net).toFixed(2)} ({disc}% off)
                                   </div>
                                 )}
                               </div>
@@ -2100,7 +2106,7 @@ function InvoiceDetail() {
                           <td className="py-1.5 pl-3 pr-6 text-right align-top tabular-nums">
                             <EditableNumber
                               value={Number(it.unit)}
-                              prefix="$"
+                              prefix="$" insurance={isInsurance}
                               onCommit={(n) => updateSnapshotLine(idx, { unit: n })}
                             />
                             {!hasDiscount && (
@@ -2143,13 +2149,13 @@ function InvoiceDetail() {
                               <div className="text-right">
                                 {disc > 0 && (
                                   <div className="text-[0.625rem] text-muted-foreground line-through tabular-nums">
-                                    ${gross.toFixed(2)}
+                                    ${shown(gross).toFixed(2)}
                                   </div>
                                 )}
-                                <span className="tabular-nums">${net.toFixed(2)}</span>
+                                <span className="tabular-nums">${shown(net).toFixed(2)}</span>
                                 {disc > 0 && (
                                   <div className="text-[0.625rem] text-emerald-500 font-semibold">
-                                    −${(gross - net).toFixed(2)} ({disc}% off)
+                                    −${shown(gross - net).toFixed(2)} ({disc}% off)
                                   </div>
                                 )}
                               </div>
@@ -2222,21 +2228,21 @@ function InvoiceDetail() {
 
           {/* Payment details + totals — anchored to the bottom of the A4 sheet.
               Both blocks share the same top edge: the "Payment Details" header
-              aligns with "Labour (incl GST)" and each following row lines up. */}
+              aligns with "Labour ({priceLabel})" and each following row lines up. */}
           <div data-invoice-totals className="pt-3 mt-3 border-t border-border text-xs">
             <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
               <div data-print-section="payment" className="flex-1 font-display text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground">
                 {!isQuote && "Payment Details"}
               </div>
               <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4">
-                <span className="text-muted-foreground">Labour (incl GST)</span>
+                <span className="text-muted-foreground">Labour ({priceLabel})</span>
                 <span className="tabular-nums">
                   {money.labourDiscPct > 0 && (
                     <span className="mr-1 text-[0.625rem] text-muted-foreground line-through">
-                      ${Number(inv.labour_total).toFixed(2)}
+                      ${shown(Number(inv.labour_total)).toFixed(2)}
                     </span>
                   )}
-                  ${money.labourNet.toFixed(2)}
+                  ${shown(money.labourNet).toFixed(2)}
                 </span>
               </div>
             </div>
@@ -2246,8 +2252,8 @@ function InvoiceDetail() {
                 {!isQuote && <><span className="text-muted-foreground">Account:</span> Motorcycle Doctors LTD</>}
               </div>
               <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4">
-                <span className="text-muted-foreground">Parts (incl GST)</span>
-                <span className="tabular-nums">${Number(inv.parts_total).toFixed(2)}</span>
+                <span className="text-muted-foreground">Parts ({priceLabel})</span>
+                <span className="tabular-nums">${shown(Number(inv.parts_total)).toFixed(2)}</span>
               </div>
             </div>
 
@@ -2259,7 +2265,7 @@ function InvoiceDetail() {
                     Discount{money.discountPct > 0 ? ` (${money.discountPct}%)` : ""}
                   </span>
                   <span className="tabular-nums text-emerald-600 font-semibold">
-                    −${money.discount.toFixed(2)}
+                    −${shown(money.discount).toFixed(2)}
                   </span>
                 </div>
               </div>
@@ -2280,7 +2286,7 @@ function InvoiceDetail() {
                 {!isQuote && <><span className="text-muted-foreground">Account #:</span> 12-3072-0008398-00</>}
               </div>
               <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4 pb-1 border-b border-border">
-                <span className="text-muted-foreground">GST 15% (incl.)</span>
+                <span className="text-muted-foreground">GST 15%</span>
                 <span className="tabular-nums">${Number(inv.gst).toFixed(2)}</span>
               </div>
             </div>
@@ -2290,7 +2296,7 @@ function InvoiceDetail() {
                 {!isQuote && <><span className="text-muted-foreground">Reference:</span> {inv.invoice_number}</>}
               </div>
               <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4 pt-2 mt-1 border-t-2 border-foreground/80 font-display font-black leading-none">
-                <span className="text-base tracking-wide">TOTAL</span>
+                <span className="text-base tracking-wide">TOTAL (incl GST)</span>
                 <span className="text-primary tabular-nums text-2xl">
                   ${Number(inv.total).toFixed(2)}
                 </span>
@@ -2315,7 +2321,7 @@ function InvoiceDetail() {
                       />
                       <EditableNumber
                         value={money.discount}
-                        prefix="$"
+                        prefix="$" insurance={isInsurance}
                         onCommit={(n) =>
                           applyInvoiceDiscount({ pct: 0, amount: Math.max(0, n) })
                         }
@@ -2426,6 +2432,7 @@ function InvoiceDetail() {
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle>Pick from inventory library</DialogTitle>
+            <p className="text-xs text-muted-foreground">{pricingNotice(isInsurance)}</p>
           </DialogHeader>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -2440,6 +2447,7 @@ function InvoiceDetail() {
 
           <NewInventoryItemForm
             defaultName={librarySearch}
+            insurance={isInsurance}
             onCreated={async (it) => {
               await library.refetch();
               const price = Number(it.unit_price ?? 0);
@@ -2517,7 +2525,7 @@ function InvoiceDetail() {
                           {it.brand && <div className="text-xs text-muted-foreground truncate">{it.brand}</div>}
                         </div>
                         <div className="text-sm font-semibold tabular-nums">
-                          ${Number(it.unit_price ?? 0).toFixed(2)}
+                          ${shown(Number(it.unit_price ?? 0)).toFixed(2)}
                         </div>
                       </button>
                     </li>
@@ -2535,9 +2543,11 @@ function InvoiceDetail() {
 /** Quickly add a brand-new inventory item without leaving the invoice. */
 function NewInventoryItemForm({
   defaultName,
+  insurance,
   onCreated,
 }: {
   defaultName: string;
+  insurance: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onCreated: (item: any) => void | Promise<void>;
 }) {
@@ -2560,7 +2570,7 @@ function NewInventoryItemForm({
           sku.trim() ||
           derivePartNumber({ name: n, brand: brand.trim() || null }),
         brand: brand.trim() || null,
-        unit_price: Number(price) || 0,
+        unit_price: storedPrice(Number(price) || 0, insurance),
         category: guessInventoryCategory(n),
         unit: categoryUnit(guessInventoryCategory(n)),
       })
@@ -2617,7 +2627,7 @@ function NewInventoryItemForm({
           value={price}
           onChange={(e) => setPrice(e.target.value)}
           inputMode="decimal"
-          placeholder="Price incl. GST"
+          placeholder={insurance ? "Price excl. GST" : "Price incl. GST"}
           className="px-3 py-2 rounded-lg border border-border bg-background text-sm outline-none focus:border-primary"
         />
       </div>

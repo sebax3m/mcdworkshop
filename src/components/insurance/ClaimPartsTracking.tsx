@@ -121,6 +121,7 @@ export function ClaimPartsTracking({ claim }: { claim: any }) {
         </div>
       </div>
 
+      <p className="text-xs font-semibold text-muted-foreground">All parts order prices exclude GST.</p>
       {q.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : rows.length === 0 ? (
@@ -132,7 +133,7 @@ export function ClaimPartsTracking({ claim }: { claim: any }) {
           <table className="w-full text-xs">
             <thead className="text-[0.625rem] uppercase tracking-wider text-muted-foreground">
               <tr className="border-b border-border">
-                {["Part", "Part #", "Qty", "Supplier", "Order ref", "Ordered", "Cost", "Sell", "Status", "ETA", "Tracking", "Notes", ""].map((h) => (
+                {["Part", "Part #", "Qty", "Supplier", "Order ref", "Ordered", "Cost (excl GST)", "Sell (excl GST)", "Status", "ETA", "Tracking", "Notes", ""].map((h) => (
                   <th key={h} className="px-2 py-2 text-left font-bold whitespace-nowrap">{h}</th>
                 ))}
               </tr>

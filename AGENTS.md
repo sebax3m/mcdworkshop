@@ -26,3 +26,5 @@
 - Client polling uses useForeground to disable hidden/unfocused queries and resumes on focus; automatic clock-out recovers missed cutoffs on return so idle tabs do not query continuously.
 - Workshop photo uploads store immutable paired .full and .thumb paths through photos.ts; grids use display URLs, zoom/PDF retain originals, deletion removes both, and legacy paths fall back without destructive migration.
 - Routine report rewriting uses AI_MODELS.formatting through aiChat, separate from technical reasoning, so changing formatting models cannot downgrade specifications or diagnostics.
+
+- Keep canonical invoice, job-part and inventory prices GST-inclusive; use gst-pricing adapters for insurance display/edit boundaries without rounding converted units, so historical totals, analytics, payments and shared inventory remain compatible.

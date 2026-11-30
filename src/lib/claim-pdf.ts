@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { pricingNotice } from "@/lib/gst-pricing";
 import jsPDF from "jspdf";
 import { supabase } from "@/integrations/supabase/client";
 import logoAsset from "@/assets/motorcycle-doctors-logo.png.asset.json";
@@ -188,6 +189,10 @@ export async function buildClaimPdf(d: ClaimPdfData): Promise<Blob> {
   pdf.line(margin, y, pageW - margin, y);
   y += 5;
 
+  pdf.setFontSize(8);
+  pdf.text(pricingNotice(true), margin, y);
+  y += 6;
+
   // ---------- Bill to (insurer) + Vehicle ----------
   const colW = (pageW - margin * 2 - 4) / 2;
   const ownerName =
@@ -264,6 +269,8 @@ export async function buildClaimPdf(d: ClaimPdfData): Promise<Blob> {
   pdf.setTextColor(100);
   pdf.text("QUOTATION — PARTS & LABOUR", margin, y);
   pdf.setTextColor(0);
+  y += 4;
+  pdf.text("Unit and line prices exclude GST", margin, y);
   y += 4;
 
   // Column geometry (x = left edge, w = width). Numbers are right-aligned to
@@ -348,7 +355,8 @@ export async function buildClaimPdf(d: ClaimPdfData): Promise<Blob> {
   }
   y += 5;
   pdf.setFontSize(9);
-  pdf.text("Subtotal", rUnit, y, { align: "right" });
+  pdf.setFontSize(8);
+  pdf.text("Subtotal (excl. GST)", rUnit, y, { align: "right" });
   pdf.text(`$${subtotal.toFixed(2)}`, rLine, y, { align: "right" });
   y += 4.5;
   pdf.text("GST (15%)", rUnit, y, { align: "right" });

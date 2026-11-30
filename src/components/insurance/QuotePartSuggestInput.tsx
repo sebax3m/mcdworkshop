@@ -56,7 +56,7 @@ export function QuotePartSuggestInput({
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono font-semibold">{s.part_number || "—"}</span>
                   {s.last_sell != null && (
-                    <span className="tabular-nums text-muted-foreground">${Number(s.last_sell).toFixed(2)}</span>
+                    <span className="tabular-nums text-muted-foreground">${Number(s.last_sell).toFixed(2)} excl GST</span>
                   )}
                 </div>
                 <div className="truncate">{[s.item, s.description].filter(Boolean).join(" — ")}</div>

@@ -5,11 +5,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { Plus, ShieldCheck, Search, Phone, Bike as BikeIcon, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
+import { displayedPrice } from "@/lib/gst-pricing";
 import { CLAIM_STATUS_META, type ClaimStatus } from "@/lib/insurance";
 import { displayCustomerName } from "@/lib/display";
 
 export const Route = createFileRoute("/_authenticated/insurance/")({
   component: InsuranceList,
+  head: () => ({ meta: [
+    { title: "Insurance claims | Motorcycle Doctors" },
+    { name: "description", content: "Track insurance claims and GST-exclusive estimates at Motorcycle Doctors." },
+    { property: "og:title", content: "Insurance claims | Motorcycle Doctors" },
+    { property: "og:description", content: "Track insurance claims and GST-exclusive estimates at Motorcycle Doctors." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 function InsuranceList() {
@@ -83,6 +91,7 @@ function InsuranceList() {
         </Link>
       </header>
 
+      <p className="border-l-4 border-primary bg-primary/10 px-4 py-2 text-sm font-semibold text-foreground">Quote and approved amounts exclude GST. GST (15%) is shown in each document’s final totals.</p>
       <div className="flex items-center gap-2 flex-wrap">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -175,16 +184,16 @@ function InsuranceList() {
                     ) : null}
                   </div>
                   <div className="text-muted-foreground">
-                    Quote:{" "}
+                    Quote (excl GST):{" "}
                     <span className="text-foreground font-mono">
-                      {c.quote_amount != null ? `$${Number(c.quote_amount).toFixed(2)}` : "—"}
+                      {c.quote_amount != null ? `$${displayedPrice(Number(c.quote_amount), true).toFixed(2)}` : "—"}
                     </span>
                     {c.approved_amount != null && (
                       <span>
                         {" "}
                         · Approved{" "}
                         <span className="text-status-ready font-mono">
-                          ${Number(c.approved_amount).toFixed(2)}
+                          ${displayedPrice(Number(c.approved_amount), true).toFixed(2)}
                         </span>
                       </span>
                     )}

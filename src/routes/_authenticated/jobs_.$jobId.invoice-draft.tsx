@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { displayedPrice, storedPrice, pricingNotice, gstBreakdown } from "@/lib/gst-pricing";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -211,6 +212,8 @@ function SmartInvoiceDraft() {
   const j: any = job.data;
   const bike = j.motorcycles ?? {};
   const totals = draftTotals(lines);
+  const isInsurance = !!insuranceClaim.data;
+  const breakdown = gstBreakdown(totals.total, totals.gst);
   const missingPrice = lines.some((l) => l.price_required || l.unit <= 0);
 
   function patch(id: string, p: Partial<DraftLine>) {
@@ -423,6 +426,7 @@ function SmartInvoiceDraft() {
         </div>
       </div>
 
+      <p className="border-l-4 border-primary bg-primary/10 px-4 py-2 text-sm font-semibold text-foreground">{pricingNotice(isInsurance)}</p>
       <div className="grid grid-cols-1 xl:grid-cols-[300px_1fr_320px] gap-4 items-start">
         {/* LEFT — work detected from the job */}
         <section className="card-surface p-4 space-y-3">
@@ -540,12 +544,12 @@ function SmartInvoiceDraft() {
                   />
                 </div>
                 <div className="col-span-4 md:col-span-2">
-                  <Label className="text-[0.6rem] text-muted-foreground">Unit (inc GST)</Label>
+                  <Label className="text-[0.6rem] text-muted-foreground">Unit ({isInsurance ? "excl GST" : "incl GST"})</Label>
                   <Input
                     type="number"
                     step="0.01"
-                    value={l.unit}
-                    onChange={(e) => patch(l.id, { unit: Number(e.target.value) })}
+                    value={displayedPrice(l.unit, isInsurance)}
+                    onChange={(e) => patch(l.id, { unit: storedPrice(Number(e.target.value), isInsurance) })}
                     className={`h-8 ${l.unit <= 0 ? "border-destructive" : ""}`}
                   />
                 </div>
@@ -555,7 +559,7 @@ function SmartInvoiceDraft() {
                       Price required
                     </span>
                   ) : (
-                    <span className="font-mono text-sm">{money(lineTotal(l))}</span>
+                    <span className="font-mono text-sm">{money(displayedPrice(lineTotal(l), isInsurance))}</span>
                   )}
                 </div>
                 <div className="col-span-1 text-right">
@@ -572,9 +576,10 @@ function SmartInvoiceDraft() {
             ))}
           </div>
 
-          <div className="flex justify-end gap-6 text-sm pt-2 border-t border-border/60">
-            <div className="text-muted-foreground">GST (incl): {money(totals.gst)}</div>
-            <div className="font-bold">Total: {money(totals.total)}</div>
+          <div className="flex flex-wrap justify-end gap-4 text-sm pt-2 border-t border-border/60">
+            <div className="text-muted-foreground">Subtotal (excl GST): {money(breakdown.subtotal)}</div>
+            <div className="text-muted-foreground">GST 15%: {money(totals.gst)}</div>
+            <div className="font-bold">Total (incl GST): {money(totals.total)}</div>
           </div>
 
           <div>

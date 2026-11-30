@@ -24,3 +24,4 @@
 - [x] Connected Parts Ordering workflow (spec 2026-09-30): book-in "Parts required" reminder -> Parts Orders workspace -> supplier/ETA -> job -> invoice.
 - [x] Reusable Parts Database (parts_catalog) + supplier history learning + "Use previous part" suggestions.
 - Activity log + restore (admin only), Settings → /settings/activity, Undo in calendar: done
+- [x] Show and edit insurance prices excluding GST across estimates, invoice drafts, invoices and PDFs; customer prices remain inclusive with notices and final tax breakdown. Verified real insurance/customer invoices, temporary insurance conversion/edit/reload/print preview and quote PDF; 22 pricing tests pass, temporary records removed, historical totals unchanged.

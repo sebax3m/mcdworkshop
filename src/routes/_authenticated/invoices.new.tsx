@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { pricingNotice } from "@/lib/gst-pricing";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -475,6 +476,7 @@ function NewInvoice() {
         </div>
       </header>
 
+      <p className="border-l-4 border-primary bg-primary/10 px-4 py-2 text-sm font-semibold text-foreground">{pricingNotice(false)}</p>
       {/* Customer */}
       <section className="card-surface p-4 space-y-3">
         <div className="flex items-center justify-between">
@@ -671,9 +673,9 @@ function NewInvoice() {
           <div className="col-span-5">Item name</div>
           <div className="col-span-5">Description</div>
           <div className="col-span-2 text-center">Qty</div>
-          <div className="col-span-2 text-right">Unit price</div>
+          <div className="col-span-2 text-right">Unit price (incl GST)</div>
           <div className="col-span-2 text-center">Discount %</div>
-          <div className="col-span-3 text-right">Line total</div>
+          <div className="col-span-3 text-right">Line total (incl GST)</div>
           <div className="col-span-1"></div>
         </div>
 
@@ -853,11 +855,11 @@ function NewInvoice() {
             </div>
           )}
           <div className="flex justify-between text-muted-foreground">
-            <span>GST 15% (incl.)</span>
+            <span>GST 15%</span>
             <span className="tabular-nums">${gst.toFixed(2)}</span>
           </div>
           <div className="flex justify-between pt-1.5 border-t border-border font-display text-lg font-black">
-            <span>TOTAL</span>
+            <span>TOTAL (incl GST)</span>
             <span className="red-gradient-text tabular-nums">${total.toFixed(2)}</span>
           </div>
         </div>

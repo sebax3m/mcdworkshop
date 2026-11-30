@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { displayedPrice, storedPrice, pricingNotice } from "@/lib/gst-pricing";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,6 +58,13 @@ import { ClaimPdfExportDialog } from "@/components/insurance/ClaimPdfExportDialo
 
 export const Route = createFileRoute("/_authenticated/insurance/$claimId")({
   component: ClaimDetail,
+  head: () => ({ meta: [
+    { title: "Insurance estimate | Motorcycle Doctors" },
+    { name: "description", content: "Manage insurance estimates with GST-exclusive prices and a complete tax breakdown." },
+    { property: "og:title", content: "Insurance estimate | Motorcycle Doctors" },
+    { property: "og:description", content: "Manage insurance estimates with GST-exclusive prices and a complete tax breakdown." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 function ClaimDetail() {
@@ -339,6 +347,7 @@ function ClaimDetail() {
         )}
       </header>
 
+      <p className="border-l-4 border-primary bg-primary/10 px-4 py-2 text-sm font-semibold text-foreground">{pricingNotice(true)}</p>
       {/* Pipeline flowchart */}
       <PipelineFlow currentStatus={c.status as ClaimStatus} onPick={setStatus} next={next} />
 
@@ -504,7 +513,7 @@ function QuoteBuilder({
         [(it as any).item_name, it.description].filter(Boolean).join(" — ") ||
         (it.kind === "labour" ? "Labour" : "Part"),
       quantity: Number(it.qty) || 0,
-      unit: Math.round((Number(it.unit_price) || 0) * 1.15 * 100) / 100,
+      unit: storedPrice(Number(it.unit_price) || 0, true),
       discount_pct: 0,
     }));
     return {
@@ -616,7 +625,7 @@ function QuoteBuilder({
   async function createWriteOffInvoice() {
     setCreatingInvoice(true);
     try {
-      const labourRateInc = Math.round((Number(rate) || 110) * 1.15 * 100) / 100;
+      const labourRateInc = storedPrice(Number(rate) || 110, true);
       const totalInc = labourRateInc;
       const gstAmount = Math.round(((totalInc * 0.15) / 1.15) * 100) / 100;
       const snapshotData = {
@@ -816,7 +825,7 @@ function QuoteBuilder({
         <div className="flex items-center gap-2 print:hidden">
           <div className="flex items-center gap-1.5">
             <Label className="text-[0.625rem] uppercase tracking-wider text-muted-foreground">
-              Labour $/hr
+              Labour $/hr (excl GST)
             </Label>
             <Input
               type="number"
@@ -838,6 +847,7 @@ function QuoteBuilder({
         </div>
       </div>
 
+      <p className="mb-3 text-xs font-semibold text-primary">{pricingNotice(true)}</p>
       {/* Items */}
       <div className="overflow-x-auto">
         <table className="w-full text-sm border-separate border-spacing-y-1">
@@ -848,8 +858,8 @@ function QuoteBuilder({
               <th className="text-left py-2 pr-2 w-48">Item name</th>
               <th className="text-left py-2 pr-2">Description</th>
               <th className="text-right py-2 px-2 w-20">Qty/Hrs</th>
-              <th className="text-right py-2 px-2 w-24">Unit $</th>
-              <th className="text-right py-2 pl-2 pr-3 w-28">Line $</th>
+              <th className="text-right py-2 px-2 w-24">Unit $ (excl GST)</th>
+              <th className="text-right py-2 pl-2 pr-3 w-28">Line $ (excl GST)</th>
               <th className="w-10 print:hidden" />
             </tr>
           </thead>
@@ -950,7 +960,7 @@ function QuoteBuilder({
           <tfoot className="text-sm">
             <tr>
               <td colSpan={6} className="pt-3 pr-3 text-right text-muted-foreground">
-                Subtotal
+                Subtotal (excl GST)
               </td>
               <td className="pt-3 pl-2 pr-3 text-right font-mono tabular-nums whitespace-nowrap">
                 ${subtotal.toFixed(2)}
@@ -971,7 +981,7 @@ function QuoteBuilder({
                 colSpan={6}
                 className="pt-2 pr-3 text-right font-bold uppercase tracking-wider text-xs"
               >
-                Quote total
+                Quote total (incl GST)
               </td>
               <td className="pt-2 pl-2 pr-3 text-right font-mono font-bold text-base tabular-nums text-primary whitespace-nowrap">
                 ${total.toFixed(2)}
@@ -1076,13 +1086,16 @@ function QuoteBuilder({
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Label className="text-[0.625rem] uppercase tracking-wider">Approved $</Label>
+            <Label className="text-[0.625rem] uppercase tracking-wider">Approved $ (excl GST)</Label>
             <Input
               type="number"
               step="0.01"
-              defaultValue={c.approved_amount ?? ""}
+              defaultValue={c.approved_amount == null ? "" : displayedPrice(Number(c.approved_amount), true)}
               onBlur={(e) => {
-                const v = e.target.value === "" ? null : Number(e.target.value);
+                const entered = e.target.value === "" ? null : Number(e.target.value);
+                const current = c.approved_amount == null ? null : displayedPrice(Number(c.approved_amount), true);
+                if (entered === current) return;
+                const v = entered == null ? null : Math.round(storedPrice(entered, true) * 100) / 100;
                 if (v !== (c.approved_amount ?? null)) onUpdate({ approved_amount: v });
               }}
               className="w-28 h-8 text-sm"
@@ -1342,6 +1355,7 @@ function PrintQuoteHeader({ c, bikeText }: { c: any; bikeText: string }) {
           </div>
         </div>
       </div>
+      <p className="mb-3 text-xs font-semibold">{pricingNotice(true)}</p>
       <div className="grid grid-cols-2 gap-4 text-xs mb-3">
         <div className="border border-gray-400 rounded p-2">
           <div className="text-[0.5625rem] uppercase tracking-wider text-gray-500 mb-1">
@@ -1393,8 +1407,8 @@ function PrintQuoteHeader({ c, bikeText }: { c: any; bikeText: string }) {
                   <th className="border border-gray-400 text-left px-2 py-1 w-40">Item name</th>
                   <th className="border border-gray-400 text-left px-2 py-1">Description</th>
                   <th className="border border-gray-400 text-right px-2 py-1 w-12">Qty</th>
-                  <th className="border border-gray-400 text-right px-2 py-1 w-20">Unit $</th>
-                  <th className="border border-gray-400 text-right px-2 py-1 w-20">Line $</th>
+                  <th className="border border-gray-400 text-right px-2 py-1 w-20">Unit $ (excl GST)</th>
+                  <th className="border border-gray-400 text-right px-2 py-1 w-20">Line $ (excl GST)</th>
                 </tr>
               </thead>
               <tbody>
@@ -1419,7 +1433,7 @@ function PrintQuoteHeader({ c, bikeText }: { c: any; bikeText: string }) {
                 ))}
                 <tr>
                   <td colSpan={6} className="border border-gray-400 px-2 py-1 text-right">
-                    Subtotal
+                    Subtotal (excl GST)
                   </td>
                   <td className="border border-gray-400 px-2 py-1 text-right font-mono">
                     ${subtotal.toFixed(2)}
@@ -1446,7 +1460,7 @@ function PrintQuoteHeader({ c, bikeText }: { c: any; bikeText: string }) {
           );
         })()}
       <div className="text-xs">
-        <b>Quote total:</b>{" "}
+        <b>Quote total (incl GST):</b>{" "}
         <span className="font-mono">
           ${c.quote_amount != null ? Number(c.quote_amount).toFixed(2) : "_______"}
         </span>
