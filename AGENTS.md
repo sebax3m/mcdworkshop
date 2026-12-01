@@ -28,3 +28,5 @@
 - Routine report rewriting uses AI_MODELS.formatting through aiChat, separate from technical reasoning, so changing formatting models cannot downgrade specifications or diagnostics.
 
 - Keep canonical invoice, job-part and inventory prices GST-inclusive; use gst-pricing adapters for insurance display/edit boundaries without rounding converted units, so historical totals, analytics, payments and shared inventory remain compatible.
+- Create insurance calendar references through the claim job-link trigger using the job creation date in Pacific/Auckland and existing booking RLS; locking the job prevents duplicate references and makes claim linking atomic.
+- Use job-card-policy for collision/insurance tracking layouts, and route their invoice creation to the linked insurance estimate so logged time does not replace approved quote prices.

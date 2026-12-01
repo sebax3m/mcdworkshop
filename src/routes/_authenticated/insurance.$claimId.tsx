@@ -108,7 +108,10 @@ function ClaimDetail() {
       .from("insurance_claims")
       .update(patch)
       .eq("id", claimId);
-    if (error) return toast.error(error.message);
+    if (error) {
+      toast.error(error.message);
+      return false;
+    }
     if (eventNote) {
       await (supabase as any).from("insurance_claim_events").insert({
         claim_id: claimId,
@@ -119,6 +122,7 @@ function ClaimDetail() {
     qc.invalidateQueries({ queryKey: ["insurance-claim", claimId] });
     qc.invalidateQueries({ queryKey: ["insurance-claim-events", claimId] });
     qc.invalidateQueries({ queryKey: ["insurance-claims"] });
+    return true;
   }
 
   async function setStatus(s: ClaimStatus) {
@@ -223,7 +227,11 @@ function ClaimDetail() {
       if (tErr) toast.error(`Job created, but tasks failed: ${tErr.message}`);
     }
 
-    await updateClaim({ job_id: job.id, status: "quote_in_progress" });
+    const linked = await updateClaim({ job_id: job.id, status: "quote_in_progress" });
+    if (!linked) return;
+    qc.invalidateQueries({ queryKey: ["calendar-bookings"] });
+    qc.invalidateQueries({ queryKey: ["day-bookings"] });
+    qc.invalidateQueries({ queryKey: ["today-bookings"] });
     toast.success(
       tasks.length
         ? `Job card created with ${tasks.length} task${tasks.length === 1 ? "" : "s"} from quote`

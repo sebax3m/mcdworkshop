@@ -80,7 +80,7 @@ import {
   upsertSavedValveSpec,
   resolveValveSpec,
 } from "@/lib/valve-spec-store";
-import { DamageSection } from "@/components/DamageSection";
+import { jobCardPolicy } from "@/lib/job-card-policy";
 import { JobPhotosSection } from "@/components/job/JobPhotosSection";
 import logoAsset from "@/assets/motorcycle-doctors-logo.png.asset.json";
 
@@ -184,6 +184,15 @@ function JobDetail() {
           .eq("job_id", jobId)
           .maybeSingle()
       ).data,
+  });
+  const insuranceClaim = useQuery({
+    queryKey: ["job-insurance-claim", jobId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("insurance_claims")
+        .select("id").eq("job_id", jobId).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
   });
   const pendingApproval = useQuery({
     queryKey: ["job-approval-pending", jobId],
@@ -379,6 +388,7 @@ function JobDetail() {
   // Any technician may record bike data (km, rego, WOF) even if the job isn't assigned to them.
   const canEditBike = canEdit || isTechnician;
   const kind = detectServiceKind(j.title);
+  const cardPolicy = jobCardPolicy(j.title, !!insuranceClaim.data);
   const kindMeta = KIND_META[kind];
   const bookedService = booking.data?.service_type
     ? displayServiceType(booking.data.service_type, booking.data.service_type_other)
@@ -386,10 +396,10 @@ function JobDetail() {
   const bookedServiceColor = serviceColor(bookedService);
   const tuningText = `${j.title ?? ""} ${(j as any).description ?? ""} ${(j as any).complaint ?? ""}`.toLowerCase();
   const isTuningJob =
-    kind === "dyno" ||
+    cardPolicy.tuning && (kind === "dyno" ||
     /\bdyno\b|tuning|custom tune|\btune\b|power ?vision|alientech|woolich|tuneecu|remap|ecu flash|stage\s*[12]/.test(
       tuningText,
-    );
+    ));
   const isTuningOnly = false;
   const activeWorkType = ((activeTimer as any)?.work_type ?? "service") as "service" | "dyno";
   const cylinders = Math.max(1, Math.min(6, (j.motorcycles as any)?.cylinders ?? 4));
@@ -508,6 +518,12 @@ function JobDetail() {
     if (!user) return;
     if (existingInvoice.data) {
       nav({ to: "/invoices/$invoiceId", params: { invoiceId: existingInvoice.data.id } });
+      return;
+    }
+    if (insuranceClaim.isPending) return;
+    if (insuranceClaim.isError) return toast.error("Unable to check the linked insurance claim. Please try again.");
+    if (insuranceClaim.data) {
+      nav({ to: "/insurance/$claimId", params: { claimId: insuranceClaim.data.id } });
       return;
     }
     // Labour is billed from the actual clocked time on the job.
@@ -1019,7 +1035,7 @@ function JobDetail() {
 
       <div className="print:hidden">
         {/* Inspection & approval — right after instructions */}
-        {canEdit && user && (
+        {cardPolicy.inspection && canEdit && user && (
           <div className="no-print">
             <InspectionPanel
               jobId={jobId}
@@ -1043,7 +1059,7 @@ function JobDetail() {
       </div>
 
       {/* Customer-approved extra work — right below the clock-in area */}
-      {(approvedFindings.data?.length ?? 0) > 0 && (
+      {cardPolicy.inspection && (approvedFindings.data?.length ?? 0) > 0 && (
           <section
             data-print-section="approvals"
             className="card-surface p-4 border-l-4 border-emerald-500/70"
@@ -1097,12 +1113,12 @@ function JobDetail() {
       )}
 
       {/* Work performed / additional work */}
-      <WorkPerformedSection
+      {cardPolicy.workPerformed && <WorkPerformedSection
         jobId={jobId}
         serviceData={(j.service_data as any) ?? {}}
         canEdit={canEdit}
         onChanged={() => qc.invalidateQueries({ queryKey: ["job", jobId] })}
-      />
+      />}
 
       {isTuningJob && (
         <TuningPlatformPicker
@@ -1196,15 +1212,6 @@ function JobDetail() {
         jobNumber={j.job_number}
       />
 
-      {/* Damage report (collision repair jobs) */}
-      {kind === "collision" && (
-        <DamageSection
-          jobId={jobId}
-          canEdit={canEdit}
-          initialMarks={((j.service_data as any) ?? {}).damage_marks ?? []}
-          onMarksChanged={() => qc.invalidateQueries({ queryKey: ["job", jobId] })}
-        />
-      )}
 
 
       <div className="no-print">
@@ -1236,7 +1243,7 @@ function JobDetail() {
                 </p>
               ) : (
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Generate an invoice from logged labour and parts used.
+                  {insuranceClaim.data ? "Insurance invoice from the claim estimate." : "Generate an invoice from logged labour and parts used."}
                 </p>
               )}
             </div>
@@ -1251,8 +1258,11 @@ function JobDetail() {
               <Button
                 variant="outline"
                 className="h-11 px-4 font-bold gap-2"
+                disabled={insuranceClaim.isPending || insuranceClaim.isError}
                 onClick={() =>
-                  nav({ to: "/jobs/$jobId/invoice-draft", params: { jobId } })
+                  insuranceClaim.data
+                    ? nav({ to: "/insurance/$claimId", params: { claimId: insuranceClaim.data.id } })
+                    : nav({ to: "/jobs/$jobId/invoice-draft", params: { jobId } })
                 }
               >
                 <Sparkles className="h-4 w-4" />
