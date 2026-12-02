@@ -63,6 +63,7 @@
   --color-service-gold: var(--service-gold);
   --color-service-banana: var(--service-banana);
   --color-service-red: var(--service-red);
+  --color-parts-alert: var(--parts-alert);
   --color-service-orange: var(--service-orange);
   --color-service-purple: var(--service-purple);
   --color-service-grey: var(--service-grey);
@@ -129,6 +130,7 @@
   --service-gold: oklch(0.78 0.15 85);
   --service-banana: oklch(0.86 0.18 95);
   --service-red: oklch(0.65 0.22 25);
+  --parts-alert: #ff002b;
   --service-orange: oklch(0.75 0.16 55);
   --service-purple: oklch(0.7 0.18 300);
   --service-grey: oklch(0.8 0 0);

@@ -210,7 +210,7 @@ export function BookInCard({
 
       <div className="min-w-0 space-y-[3px]">
         {partsAlert.length > 0 && (
-          <div className="mb-1 flex justify-end border-b border-service-red/30 pb-1">
+          <div className="mb-1 flex justify-end border-b border-parts-alert/30 pb-1">
             <BookingPartsAlert parts={partsAlert} onClick={onPartsClick} />
           </div>
         )}
