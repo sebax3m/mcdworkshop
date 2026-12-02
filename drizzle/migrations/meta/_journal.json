@@ -204,6 +204,13 @@
       "when": 1796247056208,
       "tag": "0028_harden_invoice_refunds",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796252647751,
+      "tag": "0029_use_credit_notes_for_invoice_refunds",
+      "breakpoints": true
     }
   ]
 }

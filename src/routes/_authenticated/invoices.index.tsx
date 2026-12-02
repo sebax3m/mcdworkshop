@@ -10,6 +10,14 @@ import { toast } from "sonner";
 import { invoiceStatusMeta } from "@/components/invoice/PaymentsCard";
 
 export const Route = createFileRoute("/_authenticated/invoices/")({
+  head: () => ({ meta: [
+    { title: "Invoices & credit notes | Motorcycle Doctors" },
+    { name: "description", content: "Find Motorcycle Doctors invoices, quotes, credit notes and payment records." },
+    { property: "og:title", content: "Invoices & credit notes | Motorcycle Doctors" },
+    { property: "og:description", content: "Find Motorcycle Doctors invoices, quotes, credit notes and payment records." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: InvoicesList,
 });
 
@@ -21,7 +29,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "part_paid", label: "Part paid" },
   { value: "paid", label: "Paid" },
   { value: "quotes", label: "Quotes" },
-  { value: "refunds", label: "Refunds" },
+  { value: "refunds", label: "Credit notes" },
 ];
 
 function InvoicesList() {
@@ -79,7 +87,7 @@ function InvoicesList() {
       const { data, error } = await supabase
         .from("invoices")
         .select(
-          "id, invoice_number, status, total, paid_amount, created_at, is_insurance, insurer_name, refund_of_invoice_id, invoice_refunds!invoice_refunds_invoice_id_fkey(amount), customers(first_name, last_name), motorcycles(make, model, rego), jobs(job_number, title)",
+          "id, invoice_number, status, total, paid_amount, created_at, is_insurance, insurer_name, snapshot, customer_name_snapshot, refund_of_invoice_id, invoice_refunds!invoice_refunds_invoice_id_fkey(amount), customers(first_name, last_name), motorcycles(make, model, rego), jobs(job_number, title)",
         )
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -106,6 +114,8 @@ function InvoicesList() {
       if (!term) return true;
       const hay = [
         inv.invoice_number,
+        (inv.snapshot as any)?.bill_to_name,
+        (inv.snapshot as any)?.refund_for,
         inv.is_insurance ? inv.insurer_name : inv.customers?.first_name,
         inv.is_insurance ? null : inv.customers?.last_name,
         inv.motorcycles?.make,
@@ -215,11 +225,11 @@ function InvoicesList() {
 
       <div className="grid gap-2">
         {rows.map((inv: any) => {
-          const customer = inv.is_insurance
+          const customer = (inv.snapshot as any)?.bill_to_name || inv.customer_name_snapshot || (inv.is_insurance
             ? inv.insurer_name || "Insurance claim"
             : inv.customers
               ? `${inv.customers.first_name ?? ""} ${inv.customers.last_name ?? ""}`.trim()
-              : "—";
+              : "—");
           const bike = inv.motorcycles
             ? `${inv.motorcycles.make ?? ""} ${inv.motorcycles.model ?? ""}`.trim()
             : "";

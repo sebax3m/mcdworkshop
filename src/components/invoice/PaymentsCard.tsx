@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Banknote, CreditCard, ExternalLink, Landmark, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { refundAmountError, refundableAmount } from "@/lib/invoice-refunds";
+import { refundAmountError, refundableAmount, creditNoteReasonError } from "@/lib/invoice-refunds";
 
 export const PAYMENT_METHODS = [
   { value: "cash", label: "Cash" },
@@ -25,7 +25,7 @@ export function methodLabel(m: string) {
 export function invoiceStatusMeta(status: string, paid: number, total: number, refunded = 0) {
   const s = (status || "").toLowerCase();
   if (s === "refund")
-    return { label: "Refund", className: "bg-primary/15 text-primary border-primary/30" };
+    return { label: "Credit note", className: "bg-primary/15 text-primary border-primary/30" };
   if (s === "quote")
     return { label: "Quote", className: "bg-sky-500/15 text-sky-400 border-sky-500/30" };
   if (refunded > 0 && paid > 0)
@@ -166,7 +166,7 @@ export function PaymentsCard({
 
   async function addRefund() {
     const amt = Number(refundAmount);
-    const validation = refundAmountError(amt, paid, refunded);
+    const validation = refundAmountError(amt, paid, refunded) ?? creditNoteReasonError(refundReason);
     if (validation) {
       toast.error(validation);
       return;
@@ -182,11 +182,11 @@ export function PaymentsCard({
     });
     setSaving(false);
     if (error || !data?.[0]) {
-      toast.error(error?.message ?? "Could not create the refund");
+      toast.error(error?.message ?? "Could not create the credit note");
       return;
     }
     const created = data[0];
-    toast.success(`Refund ${created.refund_invoice_number} recorded`);
+    toast.success(`Credit note ${created.refund_invoice_number} created and refund recorded`);
     setRefundOpen(false);
     await refresh();
     nav({ to: "/invoices/$invoiceId", params: { invoiceId: created.refund_invoice_id } });
@@ -218,7 +218,7 @@ export function PaymentsCard({
           </span>
         </div>
         <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={openRefundForm} disabled={availableRefund <= 0} className="gap-2">
+          <Button size="sm" variant="outline" onClick={openRefundForm} disabled={payments.isFetching || refunds.isFetching || availableRefund <= 0 || status === "draft"} className="gap-2">
             <RotateCcw className="h-4 w-4" /> Record refund
           </Button>
           <Button size="sm" onClick={openForm} className="gap-2">
@@ -283,7 +283,7 @@ export function PaymentsCard({
         <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 grid gap-3 sm:grid-cols-4">
           <div className="sm:col-span-4">
             <div className="font-display font-bold">Record refund</div>
-            <p className="text-xs text-muted-foreground">Up to {fmt(availableRefund)} available. A linked refund invoice will be created.</p>
+            <p className="text-xs text-muted-foreground">Up to {fmt(availableRefund)} available. Credit note · Supply Correction Information.</p>
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Refund amount</Label>
@@ -304,13 +304,13 @@ export function PaymentsCard({
             <Input value={refundReference} onChange={(e) => setRefundReference(e.target.value)} />
           </div>
           <div className="space-y-1 sm:col-span-4">
-            <Label className="text-xs">Reason (optional)</Label>
+            <Label className="text-xs">Reason for credit note</Label>
             <Input value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Customer returned a part" />
           </div>
           <div className="sm:col-span-4 flex gap-2 justify-end">
             <Button size="sm" variant="ghost" onClick={() => setRefundOpen(false)}>Cancel</Button>
-            <Button size="sm" onClick={addRefund} disabled={saving} className="gap-2">
-              <RotateCcw className="h-4 w-4" /> {saving ? "Creating…" : "Save refund & create invoice"}
+            <Button size="sm" onClick={addRefund} disabled={saving || payments.isFetching || refunds.isFetching} className="gap-2">
+              <RotateCcw className="h-4 w-4" /> {saving ? "Creating…" : "Save refund & create credit note"}
             </Button>
           </div>
         </div>
@@ -342,7 +342,7 @@ export function PaymentsCard({
               </div>
             </div>
             <Link to="/invoices/$invoiceId" params={{ invoiceId: r.refund_invoice_id }} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-              View refund <ExternalLink className="h-3.5 w-3.5" />
+              View credit note <ExternalLink className="h-3.5 w-3.5" />
             </Link>
           </div>
         ))}

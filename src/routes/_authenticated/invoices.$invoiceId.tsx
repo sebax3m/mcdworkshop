@@ -22,7 +22,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { fullBike } from "@/lib/format";
 import logoAsset from "@/assets/motorcycle-doctors-logo.png.asset.json";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useTechnicians } from "@/hooks/use-active-technician";
@@ -33,6 +33,7 @@ import { learnInventoryPrice } from "@/lib/inventory-price-sync";
 import { learnPartNaming } from "@/lib/part-naming-sync";
 import { partDisplay, derivePartNumber } from "@/lib/part-naming";
 import { PaymentsCard, methodLabel } from "@/components/invoice/PaymentsCard";
+import { creditNoteDetails } from "@/lib/invoice-refunds";
 
 import {
   AlertDialog,
@@ -49,6 +50,7 @@ import {
 import { GST_RATE, displayedPrice, storedPrice, gstBreakdown, pricingNotice } from "@/lib/gst-pricing";
 // Amounts on the invoice are GST-inclusive. The GST line shows the embedded portion.
 const LABOUR_RATE = 130;
+const FixedDocumentContext = createContext(false);
 
 const money2 = (n: number) => Math.round(n * 100) / 100;
 const clampPct = (n: number) => Math.max(0, Math.min(100, Number(n) || 0));
@@ -63,7 +65,7 @@ function invoiceMoney(snapshot: any, labourGross: number, partsSum: number) {
   const subtotal = money2(labourNet + parts);
   const pct = clampPct(snapshot?.invoice_discount_pct ?? 0);
   const amt = Math.max(0, Number(snapshot?.invoice_discount_amount ?? 0) || 0);
-  const discount = money2(pct > 0 ? (subtotal * pct) / 100 : Math.min(amt, subtotal));
+  const discount = money2(pct > 0 ? (subtotal * pct) / 100 : Math.min(amt, Math.max(0, subtotal)));
   const total = money2(subtotal - discount);
   const gst = money2((total * GST_RATE) / (1 + GST_RATE));
   return { labourDiscPct, labourNet, parts, subtotal, discountPct: pct, discount, total, gst };
@@ -109,6 +111,7 @@ function EditableNumber({
   trim?: boolean;
   className?: string;
 }) {
+  const fixedDocument = useContext(FixedDocumentContext);
   const fmt = (n: number) => {
     const s = (insurance ? displayedPrice(n, true) : n).toFixed(decimals);
     return trim && s.includes(".") ? s.replace(/\.?0+$/, "") : s;
@@ -130,6 +133,7 @@ function EditableNumber({
     if (!isNaN(n) && Math.abs(n - displayed) > 1e-6) onCommit(storedPrice(n, insurance));
   }
 
+  if (fixedDocument) return <span className={`tabular-nums ${className}`}>{prefix}{fmt(value)}{suffix}</span>;
   if (editing) {
     return (
       <input
@@ -185,6 +189,7 @@ function EditableText({
   placeholder?: string;
 }) {
   const [editing, setEditing] = useState(false);
+  const fixedDocument = useContext(FixedDocumentContext);
   const [draft, setDraft] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
@@ -213,6 +218,7 @@ function EditableText({
     else setDraft(value);
   }
 
+  if (fixedDocument) return <span className={`${multiline ? "whitespace-pre-wrap" : ""} ${className}`}>{value || "—"}</span>;
   if (editing && multiline) {
     return (
       <textarea
@@ -287,9 +293,9 @@ export const Route = createFileRoute("/_authenticated/invoices/$invoiceId")({
     s.action === "print" || s.action === "email" ? { action: s.action } : {},
   head: () => ({ meta: [
     { title: "Customer document | Motorcycle Doctors" },
-    { name: "description", content: "View, download and manage your Motorcycle Doctors quote or workshop invoice." },
+    { name: "description", content: "View, download and manage your Motorcycle Doctors quote, workshop invoice or credit note." },
     { property: "og:title", content: "Customer document | Motorcycle Doctors" },
-    { property: "og:description", content: "View, download and manage your Motorcycle Doctors quote or workshop invoice." },
+    { property: "og:description", content: "View, download and manage your Motorcycle Doctors quote, workshop invoice or credit note." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
@@ -317,6 +323,15 @@ function InvoiceDetail() {
         .eq("id", invoiceId)
         .maybeSingle();
       if (error) throw error;
+      if (data?.refund_of_invoice_id) {
+        const frozen = data.snapshot as any;
+        const details = creditNoteDetails(frozen ?? {}, data.customers, data.motorcycles);
+        return { ...data,
+          customers: details.customer as typeof data.customers,
+          motorcycles: details.motorcycle as typeof data.motorcycles,
+          jobs: details.job as typeof data.jobs,
+        };
+      }
       return data;
     },
   });
@@ -335,13 +350,13 @@ function InvoiceDetail() {
   });
 
   const invRefunds = useQuery({
-    queryKey: ["invoice-refunds", invoiceId],
+    queryKey: ["invoice-refunds", invoiceId, Boolean(invoice.data?.refund_of_invoice_id)],
     queryFn: async () =>
       (
         await supabase
           .from("invoice_refunds")
-          .select("id, amount, method, refunded_on, reason, refund_invoice_id")
-          .eq("invoice_id", invoiceId)
+          .select("id, amount, method, refunded_on, reference, reason, refund_invoice_id")
+          .eq(invoice.data?.refund_of_invoice_id ? "refund_invoice_id" : "invoice_id", invoiceId)
           .order("refunded_on")
       ).data ?? [],
   });
@@ -620,7 +635,7 @@ function InvoiceDetail() {
           const name = customer ? `${customer.first_name ?? ""}`.trim() : "there";
           const isQuote = inv.status === "quote";
           const subject = `${isQuote ? "Quote" : "Invoice"} ${inv.invoice_number} from Motorcycle Doctors`;
-          const issuedAt = new Date(inv.created_at);
+          const issuedAt = new Date(inv.invoice_date ?? inv.created_at);
           const dueAt = new Date(issuedAt);
           dueAt.setDate(dueAt.getDate() + 5);
 
@@ -803,7 +818,7 @@ function InvoiceDetail() {
     snapTechId !== undefined && snapTechId !== null
       ? snapTechId
       : ((inv?.jobs as any)?.technician_id ?? (inv?.jobs as any)?.assigned_tech_id ?? null);
-  const technicianName = technicians.find((t) => t.id === technicianId)?.full_name ?? "";
+  const technicianName = (inv.refund_of_invoice_id ? (inv.snapshot as any)?.technician_name : null) ?? technicians.find((t) => t.id === technicianId)?.full_name ?? "";
 
   async function saveSnapshotMeta(patch: Record<string, unknown>) {
     const newSnap = { ...((inv.snapshot as any) ?? {}), ...patch };
@@ -1117,11 +1132,11 @@ function InvoiceDetail() {
   const isInsurance = !!inv.is_insurance;
   const isQuote = String(inv.status ?? "").toLowerCase() === "quote";
   const isRefund = Boolean(inv.refund_of_invoice_id);
-  const documentLabel = isRefund ? "Refund invoice" : isQuote ? "Quote" : "Invoice";
+  const documentLabel = isRefund ? "Credit note" : isQuote ? "Quote" : "Invoice";
   const insurerName = inv.insurer_name;
   const insurerRef = inv.insurer_claim_ref;
   const bike = inv.motorcycles;
-  const issuedAt = new Date(inv.created_at);
+  const issuedAt = new Date(inv.invoice_date ?? inv.created_at);
   const dueAt = new Date(issuedAt);
   dueAt.setDate(dueAt.getDate() + 5);
   const money = invoiceMoney(
@@ -1229,6 +1244,7 @@ function InvoiceDetail() {
   }
 
   return (
+    <FixedDocumentContext.Provider value={isRefund}>
     <div className="space-y-5 mx-auto invoice-page w-full max-w-[220mm]">
       <style>{`
         /* The sheet on screen is a true A4 page (210 x 297mm) including the
@@ -1362,7 +1378,7 @@ function InvoiceDetail() {
         </button>
         <div className="min-w-0 flex-1">
           <div className="text-xs uppercase tracking-[0.25em] text-muted-foreground">
-            {isRefund ? "Refund invoice" : isQuote ? "Quote" : "Invoice"}
+            {isRefund ? "Credit note" : isQuote ? "Quote" : "Invoice"}
           </div>
           <h1 className="font-display text-xl sm:text-2xl font-bold truncate">
             {inv.invoice_number}
@@ -1457,7 +1473,8 @@ function InvoiceDetail() {
         onPointerLeave={endDrag}
       >
 
-      <div ref={sheetRef} className="card-surface invoice-sheet overflow-hidden">
+      <div ref={sheetRef} className={`card-surface invoice-sheet overflow-hidden ${isRefund ? "credit-note-sheet" : ""}`}>
+        {isRefund && <style>{`.credit-note-sheet button, .credit-note-sheet select, .credit-note-sheet .no-print:not([data-pricing-notice]) { display: none !important; } .credit-note-sheet .print-only { display: inline !important; }`}</style>}
         <div data-pricing-notice className="no-print print:hidden border-b border-primary/30 bg-primary/10 px-6 py-2 text-xs font-semibold text-foreground">{pricingNotice(isInsurance)}</div>
         {/* Letterhead — the logo is the strongest brand element, so it leads */}
         <div data-invoice-header className="bg-background border-b-2 border-border px-6 pt-3 pb-4 text-foreground">
@@ -1489,7 +1506,7 @@ function InvoiceDetail() {
             </div>
             <div className="text-right shrink-0">
               <div className="text-[0.7rem] uppercase tracking-[0.3em] text-muted-foreground">
-                {isRefund ? "Refund Invoice" : isQuote ? "Quote / Estimate" : "Tax Invoice"}
+                {isRefund ? "Credit Note" : isQuote ? "Quote / Estimate" : "Tax Invoice"}
               </div>
               <div className="font-display text-3xl font-black leading-none mt-1">
                 {inv.invoice_number}
@@ -1503,8 +1520,10 @@ function InvoiceDetail() {
 
         {isRefund && (
           <div data-print-section="refund" className="border-b border-border bg-muted/30 px-6 py-2 text-xs">
-            <span className="font-semibold uppercase tracking-wider">Refund for {(inv.snapshot as any)?.refund_for ?? "original invoice"}</span>
-            <span className="text-muted-foreground"> · {inv.invoice_date ? new Date(inv.invoice_date).toLocaleDateString("en-GB") : ""}</span>
+            <span className="font-semibold uppercase tracking-wider">Credit against {(inv.snapshot as any)?.refund_for ?? "original invoice"}</span>
+            <span className="text-muted-foreground"> · Supply Correction Information · {inv.invoice_date ? new Date(inv.invoice_date).toLocaleDateString("en-GB") : ""}</span>
+            <div className="mt-1"><b>Reason:</b> {(inv.snapshot as any)?.refund_reason ?? inv.notes}</div>
+            {(inv.snapshot as any)?.previous_document_number && <div className="mt-1 text-muted-foreground">Previously recorded as {(inv.snapshot as any).previous_document_number}</div>}
           </div>
         )}
         <div className="px-6 pt-4 pb-3 space-y-4 flex-1 flex flex-col">
@@ -1515,7 +1534,7 @@ function InvoiceDetail() {
           >
             <div className="min-w-0">
               <div className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground pb-1 mb-1.5 border-b border-border">
-                {isQuote ? "Quote for" : "Bill to"}
+                {isRefund ? "Credit to" : isQuote ? "Quote for" : "Bill to"}
               </div>
               {(() => {
                 const snap = (inv.snapshot as any) ?? {};
@@ -1579,7 +1598,7 @@ function InvoiceDetail() {
             </div>
             <div className="sm:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-2 pt-3 border-t border-border text-[0.78rem]">
               <span className="flex flex-col">
-                <span className="text-[0.62rem] uppercase tracking-[0.18em] text-muted-foreground">Issued</span>
+                <span className="text-[0.62rem] uppercase tracking-[0.18em] text-muted-foreground">{isRefund ? "Credit date" : "Issued"}</span>
                 <b className="text-foreground tabular-nums">{issuedAt.toLocaleDateString("en-GB")}</b>
               </span>
               {!isQuote && !isRefund && <span className="flex flex-col">
@@ -2372,6 +2391,15 @@ function InvoiceDetail() {
 
             {(() => {
               if (isQuote) return null;
+              if (isRefund) {
+                return <div data-print-section="credit-refund" className="mt-3 pt-2 border-t border-border space-y-1">
+                  <div className="font-semibold">Refund recorded against this credit note</div>
+                  {(invRefunds.data ?? []).map((r: any) => <div key={r.id} className="flex justify-between gap-4">
+                    <span className="text-muted-foreground">{methodLabel(r.method)} · {new Date(r.refunded_on).toLocaleDateString("en-GB")}{r.reference ? ` · ${r.reference}` : ""}</span>
+                    <span className="tabular-nums font-semibold">${Number(r.amount).toFixed(2)}</span>
+                  </div>)}
+                </div>;
+              }
               const pays = invPayments.data ?? [];
               const refs = invRefunds.data ?? [];
               const paid = pays.reduce((a: number, p: any) => a + Number(p.amount || 0), 0);
@@ -2443,11 +2471,11 @@ function InvoiceDetail() {
       </div>
 
 
-      {isRefund && (
+      {inv.refund_of_invoice_id && (
         <div className="print:hidden text-center">
           <Link
             to="/invoices/$invoiceId"
-            params={{ invoiceId: inv.refund_of_invoice_id! }}
+            params={{ invoiceId: inv.refund_of_invoice_id }}
             className="text-xs text-muted-foreground hover:text-foreground underline"
           >
             Back to original invoice {(inv.snapshot as any)?.refund_for ?? ""}
@@ -2455,11 +2483,11 @@ function InvoiceDetail() {
         </div>
       )}
 
-      {inv.job_id && (
+      {(inv.job_id || (inv.snapshot as any)?.original_job_id) && (
         <div className="print:hidden text-center">
           <Link
             to="/jobs/$jobId"
-            params={{ jobId: inv.job_id }}
+            params={{ jobId: inv.job_id ?? (inv.snapshot as any)?.original_job_id }}
             className="text-xs text-muted-foreground hover:text-foreground underline"
           >
             Back to job card
@@ -2595,6 +2623,7 @@ function InvoiceDetail() {
         </DialogContent>
       </Dialog>
     </div>
+    </FixedDocumentContext.Provider>
   );
 }
 
@@ -2713,6 +2742,7 @@ function NotesBox({
   onSaved: () => void;
 }) {
   const [value, setValue] = useState(initial);
+  const fixedDocument = useContext(FixedDocumentContext);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   useEffect(() => {
@@ -2723,6 +2753,7 @@ function NotesBox({
   // seeded onto the invoice automatically when the invoice has none yet.
   const seeded = useRef(false);
   useEffect(() => {
+    if (fixedDocument) return;
     if (seeded.current) return;
     if (initial.trim()) return;
     const s = (suggestion ?? "").trim();
@@ -2731,9 +2762,10 @@ function NotesBox({
     setValue(s);
     void save(s);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initial, suggestion]);
+  }, [initial, suggestion, fixedDocument]);
 
   async function save(next?: string) {
+    if (fixedDocument) return;
     const text = next ?? value;
     if (text === initial) return;
     setSaving(true);
@@ -2747,6 +2779,7 @@ function NotesBox({
     onSaved();
   }
 
+  if (fixedDocument) return initial ? <div className="whitespace-pre-wrap text-sm">{initial}</div> : null;
   return (
     <div>
       <div className="flex items-center justify-between mb-2">

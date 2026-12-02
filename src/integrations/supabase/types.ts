@@ -4526,6 +4526,19 @@ export type Database = {
         }[]
       }
       garage_tech_coverage: { Args: { p_model_id: string }; Returns: Json }
+      invoice_credit_snapshot: {
+        Args: {
+          p_date: string
+          p_method: string
+          p_original: Omit<
+            Database["public"]["Tables"]["invoices"]["Row"],
+            Database["public"]["Tables"]["invoices"]["ComputedFields"]
+          >
+          p_reason: string
+          p_reference: string
+        }
+        Returns: Json
+      }
       merge_customers: {
         Args: { p_keep_id: string; p_merge_id: string }
         Returns: Json

@@ -21,3 +21,17 @@ export function refundDocumentTotals(amount: number) {
   const gst = roundMoney((total * 0.15) / 1.15);
   return { total, gst, subtotal: roundMoney(total - gst) };
 }
+
+/** Credit notes must state why the original supply was corrected. */
+export function creditNoteReasonError(reason: string): string | null {
+  return reason.trim() ? null : "Enter a reason for the credit note";
+}
+
+/** Use the copied records, including intentional nulls, rather than live edits. */
+export function creditNoteDetails(snapshot: Record<string, unknown>, customer: unknown, motorcycle: unknown) {
+  return {
+    customer: Object.hasOwn(snapshot, "customer_details") ? snapshot["customer_details"] : customer,
+    motorcycle: Object.hasOwn(snapshot, "motorcycle_details") ? snapshot["motorcycle_details"] : motorcycle,
+    job: snapshot["job_details"] ?? null,
+  };
+}

@@ -1,7 +1,6 @@
 # Task roadmap
-- [x] Hide the invoice GST pricing notice from print/PDF while retaining it on screen; verified in original and refund print previews.
-- [x] Add payment-section partial or full refunds with validated amounts, linked fixed refund documents and a Refunds list filter; original invoice totals remain unchanged.
-- [x] Verify signed-in $100 payment, $40 refund, $60 net received, over-refund rejection, reload persistence and print details; 28 related tests pass, build OK and all temporary records removed.
+- [x] Replace refund-invoice wording with credit notes / Supply Correction Information and CN numbering.
+- [x] Freeze copied customer, motorcycle and original invoice details; show the actual refund on the credit note without changing the sale.
+- [x] Convert the existing refund example and verify creation, printing and unchanged original totals.
 
-## Earlier verification items
-- Calendar drag and quote conversion retain their previous session-related verification notes in git history; no open work was added to this request.
+Verified: separate $250 and $750 credit notes against a $1,000 payment, frozen customer/bike details, print preview, zero net received after full refund, Lee example search, 16 tests and build OK.
