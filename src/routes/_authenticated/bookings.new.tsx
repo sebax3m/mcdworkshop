@@ -7,6 +7,8 @@ import { z } from "zod";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { CustomerSuggestionInput } from "@/components/booking/CustomerSuggestionInput";
+import { matchingCustomers } from "@/lib/customer-search";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -293,17 +295,7 @@ function NewBooking() {
         .filter((r) => r.customer)
         .slice(0, 20);
     }
-    if (searchMode === "mobile") {
-      return allC
-        .filter((c) =>
-          (c.phone ?? "").toLowerCase().replace(/\s/g, "").includes(s.replace(/\s/g, "")),
-        )
-        .slice(0, 20)
-        .map((c) => ({ customer: c, bike: null }));
-    }
-    return allC
-      .filter((c) => `${c.first_name ?? ""} ${c.last_name ?? ""}`.toLowerCase().includes(s))
-      .slice(0, 20)
+    return matchingCustomers(allC, s, searchMode === "mobile" ? "phone" : "name", 20)
       .map((c) => ({ customer: c, bike: null }));
   }, [customers.data, allBikes.data, search$, searchMode]);
 
@@ -673,20 +665,32 @@ function NewBooking() {
                   Add new customer
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <Input
+                  <CustomerSuggestionInput
+                    customers={customers.data ?? []}
+                    field="first_name"
+                    label="First name"
                     placeholder="First name"
                     value={ncFirst}
-                    onChange={(e) => setNcFirst(e.target.value)}
+                    onChange={setNcFirst}
+                    onSelect={(customer) => { setCustomerId(customer.id); setBikeId(null); setShowNewCustomer(false); }}
                   />
-                  <Input
+                  <CustomerSuggestionInput
+                    customers={customers.data ?? []}
+                    field="last_name"
+                    label="Last name (optional)"
                     placeholder="Last name (optional)"
                     value={ncLast}
-                    onChange={(e) => setNcLast(e.target.value)}
+                    onChange={setNcLast}
+                    onSelect={(customer) => { setCustomerId(customer.id); setBikeId(null); setShowNewCustomer(false); }}
                   />
-                  <Input
+                  <CustomerSuggestionInput
+                    customers={customers.data ?? []}
+                    field="phone"
+                    label="Phone"
                     placeholder="Phone"
                     value={ncPhone}
-                    onChange={(e) => setNcPhone(e.target.value)}
+                    onChange={setNcPhone}
+                    onSelect={(customer) => { setCustomerId(customer.id); setBikeId(null); setShowNewCustomer(false); }}
                   />
                   <Input
                     placeholder="Email (optional)"

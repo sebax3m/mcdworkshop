@@ -36,3 +36,4 @@
 - Google event IDs, owners and saved recipients are server-managed; authorize resolved recipients and event ownership before calling Google or persisting links so staff cannot redirect invitations or event deletion.
 - Client-provided technical conversation history is encoded only as untrusted user context, never assistant-role messages, to prevent fabricated authority while preserving follow-up context.
 - Xero exports neutralize formula prefixes in every text cell while retaining validated numeric quantities and amounts so spreadsheets cannot execute invoice text.
+- Booking customer fields share CustomerSuggestionInput and customer-search normalization; selecting a suggestion reuses the saved customer ID to avoid duplicate customers and keeps phone/name matching consistent.

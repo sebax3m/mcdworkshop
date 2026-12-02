@@ -37,6 +37,8 @@ import {
 import { BookingPartsSection } from "@/components/parts/BookingPartsSection";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { CustomerSuggestionInput } from "@/components/booking/CustomerSuggestionInput";
+import { matchingCustomers } from "@/lib/customer-search";
 import { bookingCopySeed } from "@/lib/booking-copy";
 import { calendarNoteTime } from "@/lib/calendar-note-position";
 import { formatEventTime12, splitNoteTitle } from "@/lib/note-event-time";
@@ -575,16 +577,8 @@ function CalendarPage() {
   });
 
   const customerMatches = useMemo(() => {
-    const term = qSearch.trim().toLowerCase();
-    if (!term || qCustomerId) return [];
-    const list = (quickCustomers.data ?? []) as any[];
-    return list
-      .filter((c) => {
-        const name = `${c.first_name ?? ""} ${c.last_name ?? ""}`.toLowerCase();
-        const phone = (c.phone ?? "").toLowerCase();
-        return name.includes(term) || phone.includes(term);
-      })
-      .slice(0, 6);
+    if (qCustomerId) return [];
+    return matchingCustomers(quickCustomers.data ?? [], qSearch);
   }, [qSearch, qCustomerId, quickCustomers.data]);
 
   const regoMatchesQ = useQuery({
@@ -2845,9 +2839,14 @@ function CalendarPage() {
                       <label className="text-[0.625rem] uppercase tracking-wider text-muted-foreground">
                         First name *
                       </label>
-                      <input
+                      <CustomerSuggestionInput
+                        customers={quickCustomers.data ?? []}
+                        field="first_name"
+                        label="First name"
                         value={qFirst}
-                        onChange={(e) => setQFirst(e.target.value)}
+                        disabledSuggestions={!!qCustomerId}
+                        onChange={(value) => { setQFirst(value); if (qCustomerId) { setQCustomerId(null); setQBikeId(null); } }}
+                        onSelect={pickCustomer}
                         className="w-full mt-1 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm focus:border-primary/60 focus:outline-none"
                       />
                     </div>
@@ -2855,9 +2854,14 @@ function CalendarPage() {
                       <label className="text-[0.625rem] uppercase tracking-wider text-muted-foreground">
                         Last name
                       </label>
-                      <input
+                      <CustomerSuggestionInput
+                        customers={quickCustomers.data ?? []}
+                        field="last_name"
+                        label="Last name"
                         value={qLast}
-                        onChange={(e) => setQLast(e.target.value)}
+                        disabledSuggestions={!!qCustomerId}
+                        onChange={(value) => { setQLast(value); if (qCustomerId) { setQCustomerId(null); setQBikeId(null); } }}
+                        onSelect={pickCustomer}
                         className="w-full mt-1 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm focus:border-primary/60 focus:outline-none"
                       />
                     </div>
@@ -2865,51 +2869,17 @@ function CalendarPage() {
                       <label className="text-[0.625rem] uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                         <Phone className="h-3 w-3" /> Phone
                       </label>
-                      <input
+                      <CustomerSuggestionInput
+                        customers={quickCustomers.data ?? []}
+                        field="phone"
+                        label="Phone"
                         value={qPhone}
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          setQPhone(v);
-                          if (qCustomerId) setQCustomerId(null);
-                          // sync into main search so dropdown reflects phone typing
-                          if (v.trim().length >= 3) setQSearch(v);
-                        }}
+                        disabledSuggestions={!!qCustomerId}
+                        onChange={(value) => { setQPhone(value); if (qCustomerId) { setQCustomerId(null); setQBikeId(null); } }}
+                        onSelect={pickCustomer}
                         placeholder="e.g. 021 123 4567"
                         className="w-full mt-1 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm focus:border-primary/60 focus:outline-none"
                       />
-                      {!qCustomerId &&
-                        qPhone.trim().length >= 3 &&
-                        (() => {
-                          const term = qPhone.replace(/\s+/g, "").toLowerCase();
-                          const matches = ((quickCustomers.data ?? []) as any[])
-                            .filter((c) =>
-                              (c.phone ?? "").replace(/\s+/g, "").toLowerCase().includes(term),
-                            )
-                            .slice(0, 6);
-                          if (matches.length === 0) return null;
-                          return (
-                            <div className="absolute z-20 left-0 right-0 mt-1 rounded-lg border border-border bg-popover shadow-xl max-h-56 overflow-y-auto">
-                              <div className="px-3 py-1 text-[0.5625rem] font-bold uppercase tracking-wider text-muted-foreground bg-muted/40 border-b border-border/40">
-                                Matching phone
-                              </div>
-                              {matches.map((c: any) => (
-                                <button
-                                  key={`ph-${c.id}`}
-                                  type="button"
-                                  onClick={() => pickCustomer(c)}
-                                  className="w-full text-left px-3 py-2 text-sm hover:bg-primary/10 border-b border-border/40 last:border-b-0"
-                                >
-                                  <div className="font-semibold">
-                                    {`${c.first_name ?? ""} ${c.last_name ?? ""}`.trim() || "—"}
-                                  </div>
-                                  <div className="text-[0.6875rem] text-muted-foreground flex items-center gap-1">
-                                    <Phone className="h-3 w-3" /> {c.phone}
-                                  </div>
-                                </button>
-                              ))}
-                            </div>
-                          );
-                        })()}
                     </div>
                     <div className="col-span-2">
                       <label className="text-[0.625rem] uppercase tracking-wider text-muted-foreground flex items-center gap-1">
