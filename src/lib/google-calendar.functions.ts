@@ -8,6 +8,7 @@ import {
   exchangeAppUserOAuthCode,
 } from "@/integrations/lovable/appUserConnector";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertCalendarEventOwner, calendarInviteRecipient } from "./calendar-event-policy";
 import {
   saveConnectionKeyForUser,
   getConnectionKeyForUser,
@@ -151,7 +152,7 @@ export const syncBookingCalendarEvent = createServerFn({ method: "POST" })
     (input: { bookingId: string; email?: string | null; includeEnd?: boolean }) =>
       z
         .object({
-          bookingId: z.string(),
+          bookingId: z.string().uuid(),
           email: z.string().email().nullish(),
           includeEnd: z.boolean().optional(),
         })
@@ -168,7 +169,7 @@ export const syncBookingCalendarEvent = createServerFn({ method: "POST" })
     const { data: b, error } = await context.supabase
       .from("bookings")
       .select(
-        "id, scheduled_date, drop_off_time, scheduled_end_time, estimated_hours, service_type, service_type_other, instructions, google_event_id, google_invite_email, google_include_end, customers(first_name,last_name,email,phone), motorcycles(year,make,model,rego)",
+        "id, scheduled_date, drop_off_time, scheduled_end_time, estimated_hours, service_type, service_type_other, instructions, google_event_id, google_event_owner, google_invite_email, google_include_end, customers(first_name,last_name,email,phone), motorcycles(year,make,model,rego)",
       )
       .eq("id", data.bookingId)
       .single();
@@ -176,25 +177,17 @@ export const syncBookingCalendarEvent = createServerFn({ method: "POST" })
 
     const row = b as any;
     const customer = row.customers;
-    // Only send to addresses on file for this booking/customer; a custom
-    // address requires an admin (prevents sending invites to arbitrary people).
-    const onFile = [row.google_invite_email, customer?.email]
-      .filter(Boolean)
-      .map((e: string) => e.toLowerCase());
-    if (data.email && !onFile.includes(data.email.toLowerCase())) {
-      const { data: adminRow } = await context.supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", context.userId)
-        .eq("role", "admin")
-        .maybeSingle();
-      const isAdmin = !!adminRow;
-      if (!isAdmin) {
-        throw new Error("Only the customer's email on file can receive the invite. Update the customer's email first.");
-      }
-    }
-    const email: string | null = data.email ?? row.google_invite_email ?? customer?.email ?? null;
-    if (!email) throw new Error("This customer has no email address on file.");
+    const { data: adminRow, error: roleError } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (roleError) throw new Error("Unable to verify calendar permissions.");
+    // Check the resolved recipient, including a saved override. The override
+    // itself never counts as proof that a custom address is authorized.
+    const email = calendarInviteRecipient(data.email ?? row.google_invite_email, customer?.email, !!adminRow);
+    assertCalendarEventOwner(row.google_event_id ?? null, row.google_event_owner ?? null, context.userId);
 
     const includeEnd = data.includeEnd ?? row.google_include_end ?? false;
 
@@ -308,7 +301,10 @@ export const syncBookingCalendarEvent = createServerFn({ method: "POST" })
     }
 
     const created = (await res.json()) as { id?: string };
-    await context.supabase
+    // Calendar linkage fields are server-managed. Authorize the booking with
+    // the caller's client above before using privileged writes for these fields.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error: saveError } = await supabaseAdmin
       .from("bookings")
       .update({
         google_event_id: created.id ?? existingId,
@@ -317,6 +313,7 @@ export const syncBookingCalendarEvent = createServerFn({ method: "POST" })
         google_include_end: includeEnd,
       } as any)
       .eq("id", row.id);
+    if (saveError) throw new Error("The invitation was sent but its booking link could not be saved.");
 
     return {
       ok: true as const,
@@ -332,16 +329,18 @@ export const sendBookingCalendarInvite = syncBookingCalendarEvent;
 export const cancelBookingCalendarEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { bookingId: string }) =>
-    z.object({ bookingId: z.string() }).parse(input),
+    z.object({ bookingId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { data: b } = await context.supabase
+    const { data: b, error } = await context.supabase
       .from("bookings")
-      .select("id, google_event_id")
+      .select("id, google_event_id, google_event_owner")
       .eq("id", data.bookingId)
       .single();
-    const eventId = (b as any)?.google_event_id;
+    if (error || !b) throw new Error("Booking not found");
+    const eventId = b.google_event_id;
     if (!eventId) return { ok: true, cancelled: false };
+    assertCalendarEventOwner(eventId, b.google_event_owner, context.userId);
 
     const connectionAPIKey = await getConnectionKeyForUser(context.userId, CONNECTOR_ID);
     if (connectionAPIKey) {
@@ -359,10 +358,12 @@ export const cancelBookingCalendarEvent = createServerFn({ method: "POST" })
       }
     }
 
-    await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error: saveError } = await supabaseAdmin
       .from("bookings")
-      .update({ google_event_id: null } as any)
+      .update({ google_event_id: null, google_event_owner: null } as any)
       .eq("id", data.bookingId);
+    if (saveError) throw new Error("The calendar cancellation could not be saved.");
     return { ok: true, cancelled: true };
   });
 
@@ -374,15 +375,16 @@ export const cancelBookingCalendarEvent = createServerFn({ method: "POST" })
 export const bookingNeedsCalendarResync = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { bookingId: string }) =>
-    z.object({ bookingId: z.string() }).parse(input),
+    z.object({ bookingId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }) => {
     const { data: b } = await context.supabase
       .from("bookings")
-      .select("google_event_id")
+      .select("google_event_id, google_event_owner")
       .eq("id", data.bookingId)
       .maybeSingle();
     if (!(b as any)?.google_event_id) return { ok: true, synced: false };
+    if (b?.google_event_owner !== context.userId) return { ok: true, synced: false };
     const connectionAPIKey = await getConnectionKeyForUser(context.userId, CONNECTOR_ID);
     return { ok: true, synced: !!connectionAPIKey };
   });

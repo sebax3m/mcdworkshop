@@ -32,3 +32,7 @@
 - Use job-card-policy for collision/insurance tracking layouts, and route their invoice creation to the linked insurance estimate so logged time does not replace approved quote prices.
 - Calendar parts alerts use shared reminder rules and booking parts, with one requirements query for visible bookings; saved decisions override inference and indicators never create orders.
 - Calendar alert clicks open a booking-scoped parts dialog; explicit order actions reuse booking_parts, statusPatch and shared parts invalidation rather than separate tracking records.
+- Catalog learning checks administrator authority even through triggers; staff order changes skip learning so they cannot rewrite shared prices.
+- Google event IDs, owners and saved recipients are server-managed; authorize resolved recipients and event ownership before calling Google or persisting links so staff cannot redirect invitations or event deletion.
+- Client-provided technical conversation history is encoded only as untrusted user context, never assistant-role messages, to prevent fabricated authority while preserving follow-up context.
+- Xero exports neutralize formula prefixes in every text cell while retaining validated numeric quantities and amounts so spreadsheets cannot execute invoice text.

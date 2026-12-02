@@ -31,6 +31,7 @@ import {
 } from "recharts";
 import { Button } from "@/components/ui/button";
 import { DynoAnalytics } from "@/components/DynoAnalytics";
+import { buildXeroCsv } from "@/lib/xero-csv";
 import { CalendarRange, Download, TrendingUp, DollarSign, Receipt, AlertCircle } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/analytics")({
@@ -331,9 +332,7 @@ function AnalyticsPage() {
         }
       }
     }
-    const csv = [header, ...rows]
-      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
-      .join("\n");
+    const csv = buildXeroCsv(header, rows);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const rangeTag = rangeActive

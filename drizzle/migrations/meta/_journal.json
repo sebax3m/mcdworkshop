@@ -183,6 +183,13 @@
       "when": 1796096865152,
       "tag": "0025_insurance_job_calendar_reference",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796184737606,
+      "tag": "0026_secure_catalog_learning_and_calendar_links",
+      "breakpoints": true
     }
   ]
 }
