@@ -38,3 +38,4 @@
 - Xero exports neutralize formula prefixes in every text cell while retaining validated numeric quantities and amounts so spreadsheets cannot execute invoice text.
 - Booking customer fields share CustomerSuggestionInput and customer-search normalization; selecting a suggestion reuses the saved customer ID to avoid duplicate customers and keeps phone/name matching consistent.
 - Book-in creation and editing share MotorcycleDetailsEditor for existing motorcycles; CarJam results stay in an editable draft until saved, and the edited booking's vehicle snapshot is kept in sync without rewriting historical invoices.
+- Refunds use positive invoice_refunds records linked to fixed negative invoices through create_invoice_refund; original payment totals stay unchanged, net received is shown separately, and refund documents reduce revenue/GST without reopening outstanding balances or inflating sales counts.

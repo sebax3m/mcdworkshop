@@ -1,35 +1,7 @@
 # Task roadmap
-- [x] Allow registration changes and CarJam checks directly in book-in creation and edit screens; signed-in checks verified real cached CarJam data, editable details, save/reload, new-booking creation and calendar quick creation with matching bike/book-in plates. Mobile fit verified, temporary records removed, ten regression tests pass and build OK.
-- [x] Show saved customer suggestions when typing first name, last name or phone in calendar and new-booking forms; authenticated browser verified name suggestions, surname/phone selection and existing customer reuse without saving test records, plus mobile fit. Seven search/copy tests pass and build OK.
-- [x] Fix the six selected security findings: administrator-only catalog learning with staff status updates preserved; server-managed Google event targets and recipient/owner validation; caller history only as untrusted user context; formula-safe Xero exports. Database permission tests passed with rolled-back fixtures; test-user browser verified 295-row export, blocked event overwrite and accessible Parts Orders. Live outbound Google invitations were not sent during verification.
-- [x] Open a booking-scoped parts window from calendar alerts, showing potential parts and supporting add-to-order, already-ordered and mark-ordered actions in place; verified real popup, desktop/mobile/month view, temporary Tyres/Battery order actions, reload persistence without duplicates and edit dialog. Temporary records removed; 19 tests pass.
-- [x] Remove Parts Watch and show prominent parts-order alerts on week/month calendar book-ins without routine Engine Oil suggestions; verified real Tyres alert and opening its Parts section, desktop/month/mobile rendering, and order-state regression tests.
-- [x] Replace calendar legends with Parts Watch for the displayed week's book-ins, infer needed parts from services/instructions, and connect confirmed suggestions to existing Parts Orders; verified Tyres confirmation, reload, linked book-in and Parts Orders, and mobile layout. Temporary verification records removed.
-- [x] Automatically create a same-day calendar reference for insurance job cards, including job 378; verified real creation via the UI, calendar readback, NZ midnight date and duplicate-link prevention; temporary records removed.
-- [x] Simplify collision/insurance job cards by removing damage, work performed and inspection/approval; retain clock, parts, invoice notes, photos and invoice actions. Verified using an admin test account and 15 regression tests; insurance invoice action opens the linked claim estimate.
-- [x] Reduce clock polling to 30 seconds, notifications and recovery to 60 seconds; verified 0 database reads during 65 unfocused seconds and reads resume on focus.
-- [x] Add 800px/200KB display variants for new uploads and retain 2400px originals for zoom/PDF; uploaded/read/deleted both variants in an authorized session. Legacy photos retain originals; historical thumbnail backfill not performed.
-- [x] Move both routine note formatting flows to user-selected Gemini 3.8 Flash; real UI outputs preserve the tested facts, gateway confirms successful calls, and 16 regression tests pass. Monetary savings not yet measured.
-- [x] Sweep calendar, day view, dashboard, technician assignment, notes, Google Calendar and live booking database functions; share completed-last order, remove false day-view insertion hints, block completed booking drags, and leave saved historical records untouched. Eight tests pass; authenticated UI verification remains blocked below.
-- [x] Correct calendar drop order with completed bookings visible and preserve completed slot times; seven regression tests pass and build OK.
-- [ ] Verify corrected calendar drag and reload in an authorized session (blocked: session mint failed; user must sign in to preview).
-- [x] Highlight the booked service between bike details and instructions; verified on an existing job card at desktop and mobile sizes.
-- [x] Enable calendar notes to move between positions and days; verified drag, reload persistence, and restored the original test note; two positioning tests pass.
-- [x] Add calendar booking-window actions to duplicate a book-in and book another motorcycle for the same customer; verified both save flows with existing customer/bike IDs, removed temporary bookings, and passed copy tests.
-- [x] Fix tuning platform selection overwriting manual invoice prices or charging retune licences; 16 tests pass and signed-in switching/clearing/restoring on invoice 01149 preserves $550/$650 prices and costs.
-- [x] Apply invoice 01149 licence $550 and Dyno $650 to future Harley-Davidson/Indian tuning defaults and inventory; verified invoice/inventory in the signed-in UI and five pricing tests, leaving other invoices unchanged.
-- [x] Show full instructions automatically in booking windows and related instruction fields; verified saved instructions and 18-line input without clipping.
-- [x] Make quote labels consistent, support downloadable quote PDF, and offer conversion at the bottom; PDF download verified.
-- [ ] Verify saved quote and invoice conversion with an authorized session (blocked: no current session or matching account).
-- [x] Add and verify V2 layout and inward intake orientation on screen and print.
-- [x] Add and verify inward-facing intake orientation for V4 diagrams, including print.
-- [x] Add and verify V4 valve diagram layout in job cards and printed worksheets.
-- [x] Update the four master service checklists from the supplied file, and remove obsolete duplicate service presets.
-- [x] Fix Wording: professional bullet per operation (offline, no credits).
-- [x] Parts ordering from existing bookings in calendar (cost/sell price, shared Parts Orders).
-- [x] Insurance Parts Order Tracking section linked to Parts Orders (source + View Insurance Job).
-- [x] Insurance approval auto-creates "Not ordered" parts without duplicates.
-- [x] Connected Parts Ordering workflow (spec 2026-09-30): book-in "Parts required" reminder -> Parts Orders workspace -> supplier/ETA -> job -> invoice.
-- [x] Reusable Parts Database (parts_catalog) + supplier history learning + "Use previous part" suggestions.
-- Activity log + restore (admin only), Settings → /settings/activity, Undo in calendar: done
-- [x] Show and edit insurance prices excluding GST across estimates, invoice drafts, invoices and PDFs; customer prices remain inclusive with notices and final tax breakdown. Verified real insurance/customer invoices, temporary insurance conversion/edit/reload/print preview and quote PDF; 22 pricing tests pass, temporary records removed, historical totals unchanged.
+- [x] Hide the invoice GST pricing notice from print/PDF while retaining it on screen; verified in original and refund print previews.
+- [x] Add payment-section partial or full refunds with validated amounts, linked fixed refund documents and a Refunds list filter; original invoice totals remain unchanged.
+- [x] Verify signed-in $100 payment, $40 refund, $60 net received, over-refund rejection, reload persistence and print details; 28 related tests pass, build OK and all temporary records removed.
+
+## Earlier verification items
+- Calendar drag and quote conversion retain their previous session-related verification notes in git history; no open work was added to this request.

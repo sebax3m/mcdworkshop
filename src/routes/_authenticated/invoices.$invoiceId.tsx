@@ -334,6 +334,18 @@ function InvoiceDetail() {
       ).data ?? [],
   });
 
+  const invRefunds = useQuery({
+    queryKey: ["invoice-refunds", invoiceId],
+    queryFn: async () =>
+      (
+        await supabase
+          .from("invoice_refunds")
+          .select("id, amount, method, refunded_on, reason, refund_invoice_id")
+          .eq("invoice_id", invoiceId)
+          .order("refunded_on")
+      ).data ?? [],
+  });
+
   const parts = useQuery({
     queryKey: ["invoice-parts", invoiceId, invoice.data?.job_id],
     enabled: !!invoice.data?.job_id,
@@ -1104,7 +1116,8 @@ function InvoiceDetail() {
   const customer = inv.customers;
   const isInsurance = !!inv.is_insurance;
   const isQuote = String(inv.status ?? "").toLowerCase() === "quote";
-  const documentLabel = isQuote ? "Quote" : "Invoice";
+  const isRefund = Boolean(inv.refund_of_invoice_id);
+  const documentLabel = isRefund ? "Refund invoice" : isQuote ? "Quote" : "Invoice";
   const insurerName = inv.insurer_name;
   const insurerRef = inv.insurer_claim_ref;
   const bike = inv.motorcycles;
@@ -1148,7 +1161,7 @@ function InvoiceDetail() {
       `Bike: ${bike ? fullBike(bike as any) : "—"}`,
       isInsurance && insurerRef ? `Claim ref: ${insurerRef}` : null,
       `Issued: ${issuedAt.toLocaleDateString("en-GB")}`,
-      isQuote ? null : `Due: ${dueAt.toLocaleDateString("en-GB")}`,
+      isQuote || isRefund ? null : `Due: ${dueAt.toLocaleDateString("en-GB")}`,
       ``,
       labourDiscPct > 0 ? `Labour (gross): $${labourGross}` : null,
       labourDiscPct > 0 ? `Labour discount: -$${labourDiscAmount}` : null,
@@ -1349,7 +1362,7 @@ function InvoiceDetail() {
         </button>
         <div className="min-w-0 flex-1">
           <div className="text-xs uppercase tracking-[0.25em] text-muted-foreground">
-            {isQuote ? "Quote" : "Invoice"}
+            {isRefund ? "Refund invoice" : isQuote ? "Quote" : "Invoice"}
           </div>
           <h1 className="font-display text-xl sm:text-2xl font-bold truncate">
             {inv.invoice_number}
@@ -1401,7 +1414,7 @@ function InvoiceDetail() {
         </div>
       </header>
 
-      {!isQuote && <PaymentsCard
+      {!isQuote && !isRefund && <PaymentsCard
         invoiceId={invoiceId}
         total={Number(inv.total ?? 0)}
         status={String(inv.status ?? "unpaid")}
@@ -1445,7 +1458,7 @@ function InvoiceDetail() {
       >
 
       <div ref={sheetRef} className="card-surface invoice-sheet overflow-hidden">
-        <div className="border-b border-primary/30 bg-primary/10 px-6 py-2 text-xs font-semibold text-foreground">{pricingNotice(isInsurance)}</div>
+        <div data-pricing-notice className="no-print print:hidden border-b border-primary/30 bg-primary/10 px-6 py-2 text-xs font-semibold text-foreground">{pricingNotice(isInsurance)}</div>
         {/* Letterhead — the logo is the strongest brand element, so it leads */}
         <div data-invoice-header className="bg-background border-b-2 border-border px-6 pt-3 pb-4 text-foreground">
           <div className="flex items-start justify-between gap-6">
@@ -1476,7 +1489,7 @@ function InvoiceDetail() {
             </div>
             <div className="text-right shrink-0">
               <div className="text-[0.7rem] uppercase tracking-[0.3em] text-muted-foreground">
-                {isQuote ? "Quote / Estimate" : "Tax Invoice"}
+                {isRefund ? "Refund Invoice" : isQuote ? "Quote / Estimate" : "Tax Invoice"}
               </div>
               <div className="font-display text-3xl font-black leading-none mt-1">
                 {inv.invoice_number}
@@ -1488,6 +1501,12 @@ function InvoiceDetail() {
 
 
 
+        {isRefund && (
+          <div data-print-section="refund" className="border-b border-border bg-muted/30 px-6 py-2 text-xs">
+            <span className="font-semibold uppercase tracking-wider">Refund for {(inv.snapshot as any)?.refund_for ?? "original invoice"}</span>
+            <span className="text-muted-foreground"> · {inv.invoice_date ? new Date(inv.invoice_date).toLocaleDateString("en-GB") : ""}</span>
+          </div>
+        )}
         <div className="px-6 pt-4 pb-3 space-y-4 flex-1 flex flex-col">
           {/* Bill to · Motorcycle · invoice meta */}
           <div
@@ -1563,7 +1582,7 @@ function InvoiceDetail() {
                 <span className="text-[0.62rem] uppercase tracking-[0.18em] text-muted-foreground">Issued</span>
                 <b className="text-foreground tabular-nums">{issuedAt.toLocaleDateString("en-GB")}</b>
               </span>
-              {!isQuote && <span className="flex flex-col">
+              {!isQuote && !isRefund && <span className="flex flex-col">
                 <span className="text-[0.62rem] uppercase tracking-[0.18em] text-muted-foreground">Due</span>
                 <b className="text-foreground tabular-nums">{dueAt.toLocaleDateString("en-GB")}</b>
               </span>}
@@ -2173,7 +2192,7 @@ function InvoiceDetail() {
                     });
                   })()}
 
-                {!inv.job_id && (
+                {!inv.job_id && !isRefund && (
                   <tr className="no-print">
                     <td colSpan={hasDiscount ? 6 : 5} className="pt-2">
                       <button
@@ -2230,32 +2249,36 @@ function InvoiceDetail() {
               Both blocks share the same top edge: the "Payment Details" header
               aligns with "Labour ({priceLabel})" and each following row lines up. */}
           <div data-invoice-totals className="pt-3 mt-3 border-t border-border text-xs">
-            <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
-              <div data-print-section="payment" className="flex-1 font-display text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground">
-                {!isQuote && "Payment Details"}
+            {!isRefund && (
+              <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
+                <div data-print-section="payment" className="flex-1 font-display text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {!isQuote && "Payment Details"}
+                </div>
+                <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4">
+                  <span className="text-muted-foreground">Labour ({priceLabel})</span>
+                  <span className="tabular-nums">
+                    {money.labourDiscPct > 0 && (
+                      <span className="mr-1 text-[0.625rem] text-muted-foreground line-through">
+                        ${shown(Number(inv.labour_total)).toFixed(2)}
+                      </span>
+                    )}
+                    ${shown(money.labourNet).toFixed(2)}
+                  </span>
+                </div>
               </div>
-              <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4">
-                <span className="text-muted-foreground">Labour ({priceLabel})</span>
-                <span className="tabular-nums">
-                  {money.labourDiscPct > 0 && (
-                    <span className="mr-1 text-[0.625rem] text-muted-foreground line-through">
-                      ${shown(Number(inv.labour_total)).toFixed(2)}
-                    </span>
-                  )}
-                  ${shown(money.labourNet).toFixed(2)}
-                </span>
-              </div>
-            </div>
+            )}
 
-            <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
-              <div data-print-section="payment" className="flex-1">
-                {!isQuote && <><span className="text-muted-foreground">Account:</span> Motorcycle Doctors LTD</>}
+            {!isRefund && (
+              <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
+                <div data-print-section="payment" className="flex-1">
+                  {!isQuote && <><span className="text-muted-foreground">Account:</span> Motorcycle Doctors LTD</>}
+                </div>
+                <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4">
+                  <span className="text-muted-foreground">Parts ({priceLabel})</span>
+                  <span className="tabular-nums">${shown(Number(inv.parts_total)).toFixed(2)}</span>
+                </div>
               </div>
-              <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4">
-                <span className="text-muted-foreground">Parts ({priceLabel})</span>
-                <span className="tabular-nums">${shown(Number(inv.parts_total)).toFixed(2)}</span>
-              </div>
-            </div>
+            )}
 
             {money.discount > 0 && (
               <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
@@ -2273,7 +2296,7 @@ function InvoiceDetail() {
 
             <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
               <div data-print-section="payment" className="flex-1">
-                {!isQuote && <><span className="text-muted-foreground">Bank:</span> ASB Bank</>}
+                {!isQuote && !isRefund && <><span className="text-muted-foreground">Bank:</span> ASB Bank</>}
               </div>
               <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4">
                 <span className="text-muted-foreground">Subtotal (excl GST)</span>
@@ -2283,7 +2306,7 @@ function InvoiceDetail() {
 
             <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
               <div data-print-section="payment" className="flex-1">
-                {!isQuote && <><span className="text-muted-foreground">Account #:</span> 12-3072-0008398-00</>}
+                {!isQuote && !isRefund && <><span className="text-muted-foreground">Account #:</span> 12-3072-0008398-00</>}
               </div>
               <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4 pb-1 border-b border-border">
                 <span className="text-muted-foreground">GST 15%</span>
@@ -2293,7 +2316,7 @@ function InvoiceDetail() {
 
             <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
               <div data-print-section="payment" className="flex-1">
-                {!isQuote && <><span className="text-muted-foreground">Reference:</span> {inv.invoice_number}</>}
+                {!isQuote && !isRefund && <><span className="text-muted-foreground">Reference:</span> {inv.invoice_number}</>}
               </div>
               <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4 pt-2 mt-1 border-t-2 border-foreground/80 font-display font-black leading-none">
                 <span className="text-base tracking-wide">TOTAL (incl GST)</span>
@@ -2350,9 +2373,12 @@ function InvoiceDetail() {
             {(() => {
               if (isQuote) return null;
               const pays = invPayments.data ?? [];
+              const refs = invRefunds.data ?? [];
               const paid = pays.reduce((a: number, p: any) => a + Number(p.amount || 0), 0);
-              if (paid <= 0) return null;
+              const refunded = refs.reduce((a: number, r: any) => a + Number(r.amount || 0), 0);
+              if (paid <= 0 && refunded <= 0) return null;
               const balance = Math.max(0, Number(inv.total ?? 0) - paid);
+              const netReceived = Math.max(0, paid - refunded);
               return (
                 <div className="mt-1.5 pt-1.5 border-t border-border space-y-0.5">
                   {pays.map((p: any) => (
@@ -2372,6 +2398,17 @@ function InvoiceDetail() {
                       </div>
                     </div>
                   ))}
+                  {refs.map((r: any) => (
+                    <div key={r.id} className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
+                      <div className="flex-1" />
+                      <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4">
+                        <span className="text-muted-foreground">
+                          Refunded — {methodLabel(String(r.method))} {r.refunded_on ? new Date(r.refunded_on).toLocaleDateString("en-GB") : ""}
+                        </span>
+                        <span className="tabular-nums text-primary">+${Number(r.amount).toFixed(2)}</span>
+                      </div>
+                    </div>
+                  ))}
                   <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
                     <div className="flex-1" />
                     <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4 font-display font-black">
@@ -2385,6 +2422,15 @@ function InvoiceDetail() {
                       </span>
                     </div>
                   </div>
+                  {refunded > 0 && (
+                    <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
+                      <div className="flex-1" />
+                      <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4 font-semibold">
+                        <span>NET RECEIVED</span>
+                        <span className="tabular-nums">${netReceived.toFixed(2)}</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })()}
@@ -2396,6 +2442,18 @@ function InvoiceDetail() {
       </div>
       </div>
 
+
+      {isRefund && (
+        <div className="print:hidden text-center">
+          <Link
+            to="/invoices/$invoiceId"
+            params={{ invoiceId: inv.refund_of_invoice_id! }}
+            className="text-xs text-muted-foreground hover:text-foreground underline"
+          >
+            Back to original invoice {(inv.snapshot as any)?.refund_for ?? ""}
+          </Link>
+        </div>
+      )}
 
       {inv.job_id && (
         <div className="print:hidden text-center">

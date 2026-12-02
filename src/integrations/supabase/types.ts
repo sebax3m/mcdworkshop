@@ -2579,6 +2579,61 @@ export type Database = {
           },
         ]
       }
+      invoice_refunds: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          id: string
+          invoice_id: string
+          method: string
+          reason: string
+          reference: string | null
+          refund_invoice_id: string
+          refunded_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          invoice_id: string
+          method: string
+          reason: string
+          reference?: string | null
+          refund_invoice_id: string
+          refunded_on?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          invoice_id?: string
+          method?: string
+          reason?: string
+          reference?: string | null
+          refund_invoice_id?: string
+          refunded_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_refunds_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_refunds_refund_invoice_id_fkey"
+            columns: ["refund_invoice_id"]
+            isOneToOne: true
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoices: {
         Row: {
           bike_snapshot: string | null
@@ -2601,6 +2656,7 @@ export type Database = {
           paid_amount: number
           paid_on: string | null
           parts_total: number
+          refund_of_invoice_id: string | null
           snapshot: Json | null
           status: string
           subtotal_excl_gst: number
@@ -2630,6 +2686,7 @@ export type Database = {
           paid_amount?: number
           paid_on?: string | null
           parts_total?: number
+          refund_of_invoice_id?: string | null
           snapshot?: Json | null
           status?: string
           subtotal_excl_gst?: number
@@ -2658,6 +2715,7 @@ export type Database = {
           paid_amount?: number
           paid_on?: string | null
           parts_total?: number
+          refund_of_invoice_id?: string | null
           snapshot?: Json | null
           status?: string
           subtotal_excl_gst?: number
@@ -2685,6 +2743,13 @@ export type Database = {
             columns: ["motorcycle_id"]
             isOneToOne: false
             referencedRelation: "motorcycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_refund_of_invoice_id_fkey"
+            columns: ["refund_of_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
             referencedColumns: ["id"]
           },
         ]
@@ -4326,6 +4391,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_invoice_refund: {
+        Args: {
+          p_amount: number
+          p_invoice_id: string
+          p_method: string
+          p_reason: string
+          p_reference: string
+          p_refunded_on: string
+        }
+        Returns: {
+          refund_invoice_id: string
+          refund_invoice_number: string
+        }[]
+      }
       customer_reference_counts: {
         Args: { p_customer_id: string }
         Returns: Json

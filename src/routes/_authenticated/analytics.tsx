@@ -69,6 +69,7 @@ type Inv = {
   paid_on: string | null;
   due_date: string | null;
   snapshot: any;
+  refund_of_invoice_id: string | null;
 };
 
 const fmt = (n: number) =>
@@ -91,7 +92,7 @@ function AnalyticsPage() {
       const { data, error } = await supabase
         .from("invoices")
         .select(
-          "id, invoice_number, invoice_date, customer_name_snapshot, bike_snapshot, status, subtotal_excl_gst, gst, total, paid_amount, paid_on, due_date, snapshot",
+          "id, invoice_number, invoice_date, customer_name_snapshot, bike_snapshot, status, subtotal_excl_gst, gst, total, paid_amount, paid_on, due_date, snapshot, refund_of_invoice_id",
         )
         .neq("status", "quote")
         .order("invoice_date", { ascending: false });
@@ -189,29 +190,28 @@ function AnalyticsPage() {
         : scoped;
 
     return {
-      week: { total: sum(week, "total"), count: week.length, gst: sum(week, "gst") },
-      lastWeek: { total: sum(lastWeek, "total"), count: lastWeek.length },
-      month: { total: sum(month, "total"), count: month.length, gst: sum(month, "gst") },
+      week: { total: sum(week, "total"), count: week.filter((i) => !i.refund_of_invoice_id).length, gst: sum(week, "gst") },
+      lastWeek: { total: sum(lastWeek, "total"), count: lastWeek.filter((i) => !i.refund_of_invoice_id).length },
+      month: { total: sum(month, "total"), count: month.filter((i) => !i.refund_of_invoice_id).length, gst: sum(month, "gst") },
       year: {
         total: sum(yearRows, "total"),
-        count: yearRows.length,
+        count: yearRows.filter((i) => !i.refund_of_invoice_id).length,
         gst: sum(yearRows, "gst"),
         subtotal: sum(yearRows, "subtotal_excl_gst"),
       },
       last30: { total: sum(last30, "total") },
       outstanding:
         sum(
-          scoped.filter((i) => i.status !== "paid"),
+          scoped.filter((i) => i.status !== "paid" && !i.refund_of_invoice_id),
           "total",
         ) -
         sum(
-          scoped.filter((i) => i.status !== "paid"),
+          scoped.filter((i) => i.status !== "paid" && !i.refund_of_invoice_id),
           "paid_amount",
         ),
-      paid: sum(
-        scoped.filter((i) => i.status === "paid"),
-        "total",
-      ),
+      paid:
+        sum(scoped.filter((i) => i.status === "paid"), "total") +
+        sum(scoped.filter((i) => Boolean(i.refund_of_invoice_id)), "total"),
       ytdRange: { from: yA, to: yB },
     };
   }, [invoices, scoped, isAll, fyStart, now, rangeActive]);
@@ -264,6 +264,7 @@ function AnalyticsPage() {
   const topCustomers = useMemo(() => {
     const map = new Map<string, { name: string; total: number; count: number }>();
     for (const i of scoped) {
+      if (i.refund_of_invoice_id) continue;
       const n = i.customer_name_snapshot || "Walk-in";
       const cur = map.get(n) ?? { name: n, total: 0, count: 0 };
       cur.total += Number(i.total);

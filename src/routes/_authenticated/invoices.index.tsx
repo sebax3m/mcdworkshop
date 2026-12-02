@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_authenticated/invoices/")({
   component: InvoicesList,
 });
 
-type Filter = "all" | "unpaid" | "part_paid" | "paid" | "quotes";
+type Filter = "all" | "unpaid" | "part_paid" | "paid" | "quotes" | "refunds";
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "All" },
@@ -21,6 +21,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "part_paid", label: "Part paid" },
   { value: "paid", label: "Paid" },
   { value: "quotes", label: "Quotes" },
+  { value: "refunds", label: "Refunds" },
 ];
 
 function InvoicesList() {
@@ -41,7 +42,7 @@ function InvoicesList() {
 
   async function markSelectedPaid() {
     const targets = (invoices.data ?? []).filter((inv: any) => {
-      if (!selected.has(inv.id)) return false;
+      if (!selected.has(inv.id) || inv.refund_of_invoice_id) return false;
       return Number(inv.total ?? 0) - Number(inv.paid_amount ?? 0) > 0.005;
     });
     if (targets.length === 0) {
@@ -78,7 +79,7 @@ function InvoicesList() {
       const { data, error } = await supabase
         .from("invoices")
         .select(
-          "id, invoice_number, status, total, paid_amount, created_at, is_insurance, insurer_name, customers(first_name, last_name), motorcycles(make, model, rego), jobs(job_number, title)",
+          "id, invoice_number, status, total, paid_amount, created_at, is_insurance, insurer_name, refund_of_invoice_id, invoice_refunds!invoice_refunds_invoice_id_fkey(amount), customers(first_name, last_name), motorcycles(make, model, rego), jobs(job_number, title)",
         )
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -91,10 +92,14 @@ function InvoicesList() {
     return (invoices.data ?? []).filter((inv: any) => {
       const paid = Number(inv.paid_amount ?? 0);
       const total = Number(inv.total ?? 0);
-      const meta = invoiceStatusMeta(String(inv.status ?? ""), paid, total);
+      const refunded = (inv.invoice_refunds ?? []).reduce((s: number, r: any) => s + Number(r.amount || 0), 0);
+      const meta = invoiceStatusMeta(String(inv.status ?? ""), paid, total, refunded);
       const isQ = inv.status === "quote";
+      const isRefund = Boolean(inv.refund_of_invoice_id);
+      if (filter === "refunds") { if (!isRefund) return false; }
+      else if (isRefund && filter !== "all") return false;
       if (filter === "quotes") { if (!isQ) return false; }
-      else if (filter !== "all" && isQ) return false;
+      else if (filter !== "all" && filter !== "refunds" && isQ) return false;
       if (filter === "unpaid" && meta.label !== "Unpaid") return false;
       if (filter === "part_paid" && meta.label !== "Part paid") return false;
       if (filter === "paid" && meta.label !== "Paid") return false;
@@ -120,7 +125,7 @@ function InvoicesList() {
     let outstanding = 0;
     let unpaidCount = 0;
     for (const inv of invoices.data ?? []) {
-      if (inv.status === "quote") continue;
+      if (inv.status === "quote" || inv.refund_of_invoice_id) continue;
       const due = Number(inv.total ?? 0) - Number(inv.paid_amount ?? 0);
       if (due > 0.005) {
         outstanding += due;
@@ -218,10 +223,12 @@ function InvoicesList() {
           const bike = inv.motorcycles
             ? `${inv.motorcycles.make ?? ""} ${inv.motorcycles.model ?? ""}`.trim()
             : "";
+          const refunded = (inv.invoice_refunds ?? []).reduce((s: number, r: any) => s + Number(r.amount || 0), 0);
           const meta = invoiceStatusMeta(
             String(inv.status ?? ""),
             Number(inv.paid_amount ?? 0),
             Number(inv.total ?? 0),
+            refunded,
           );
           return (
             <div key={inv.id} className="flex items-stretch gap-2">
@@ -233,7 +240,8 @@ function InvoicesList() {
                 type="checkbox"
                 checked={selected.has(inv.id)}
                 onChange={() => toggleSelect(inv.id)}
-                className="h-5 w-5 shrink-0 accent-primary cursor-pointer"
+                disabled={Boolean(inv.refund_of_invoice_id)}
+                className="h-5 w-5 shrink-0 accent-primary cursor-pointer disabled:cursor-default disabled:opacity-30"
               />
             </label>
             <Link
