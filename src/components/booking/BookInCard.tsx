@@ -14,6 +14,7 @@ import { TechnicianIndicator } from "@/components/booking/TechnicianIndicator";
 import { TransportIndicator, transportKind } from "@/components/booking/TransportIndicator";
 import { Package } from "lucide-react";
 import { OVERALL_META, overallStatus, useBookingPartsIndex } from "@/lib/parts-orders";
+import { BookingPartsAlert } from "./BookingPartsAlert";
 
 type Props = {
   booking: any;
@@ -23,6 +24,7 @@ type Props = {
   onDragEnd?: () => void;
   className?: string;
   dense?: boolean;
+  partsAlert?: string[];
 };
 
 /**
@@ -37,6 +39,7 @@ export function BookInCard({
   onDragEnd,
   className,
   dense,
+  partsAlert = [],
 }: Props) {
   const status = resolveBookInStatus(b);
   const jobCompleted = isBookInCompleted(b);
@@ -204,6 +207,11 @@ export function BookInCard({
       )}
 
       <div className="min-w-0 space-y-[3px]">
+        {partsAlert.length > 0 && (
+          <div className="mb-1 flex justify-end border-b border-service-gold/30 pb-1">
+            <BookingPartsAlert parts={partsAlert} />
+          </div>
+        )}
         {/* ROW 1 — status icon + motorcycle + rego */}
         <div className="flex items-center gap-1">
           <BookInStatusIcon meta={status} />

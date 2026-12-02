@@ -38,6 +38,7 @@ export function calendarPartsWatch(bookings: WatchBooking[], index: Map<string, 
       if (!["arrived", "cancelled"].includes(part.status)) items.push({ booking, description: part.description, status: part.status, part });
     }
     for (const requirement of saved) {
+      if (normalized(requirement.description) === "engine oil" && requirement.status === "suggested") continue;
       if (requirement.booking_part_id || requirement.status === "in_stock" || parts.some((p) => matches(p.description, requirement.description))) continue;
       items.push({ booking, description: requirement.description, status: "suggested", requirement });
     }
@@ -45,6 +46,8 @@ export function calendarPartsWatch(bookings: WatchBooking[], index: Map<string, 
     const text = [booking.instructions, booking.complaints, booking.notes].filter(Boolean).join("\n")
       .split(/[\n.!?;]/).filter((line) => !/\b(no|not|don't|do not|doesn't|without|already|not required)\b/i.test(line)).join("\n");
     const suggestions = buildSuggestions(booking.service_type ?? "", booking.service_type_other ?? "", text)
+      .filter((s) => s.description !== "Engine Oil")
+      .filter((s) => s.source !== "service_template" || !/\bservice\b/i.test(`${booking.service_type ?? ""} ${booking.service_type_other ?? ""}`))
       .filter((s) => s.description !== "Clutch Cable" || /clutch\s+cable/i.test(text));
     for (const suggestion of suggestions) {
       if (parts.some((p) => matches(p.description, suggestion.description)) || saved.some((r) => matches(r.description, suggestion.description))) continue;
@@ -53,4 +56,15 @@ export function calendarPartsWatch(bookings: WatchBooking[], index: Map<string, 
     if (booking.parts_required && !parts.length && !saved.length && !suggestions.length) items.push({ booking, description: "Parts to identify", status: "identify" });
   }
   return items.sort((a, b) => (a.booking.scheduled_date ?? "").localeCompare(b.booking.scheduled_date ?? "") || a.description.localeCompare(b.description));
+}
+
+export function calendarPartsAlerts(bookings: WatchBooking[], index: Map<string, WatchPart[]>, requirements: WatchRequirement[]) {
+  const alerts = new Map<string, string[]>();
+  for (const item of calendarPartsWatch(bookings, index, requirements)) {
+    if (!["suggested", "identify", "needs_ordering", "quote_requested", "backordered"].includes(item.status)) continue;
+    const descriptions = alerts.get(item.booking.id) ?? [];
+    if (!descriptions.includes(item.description)) descriptions.push(item.description);
+    alerts.set(item.booking.id, descriptions);
+  }
+  return alerts;
 }

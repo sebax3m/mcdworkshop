@@ -67,7 +67,8 @@ import type { ReminderItem } from "@/lib/parts-reminder";
 import { NoteDialog } from "@/components/booking/NoteDialog";
 import { BookInCard, CapacityBadge } from "@/components/booking/BookInCard";
 import { CalendarDayHeader } from "@/components/booking/CalendarDayHeader";
-import { BookInsInfoBar } from "@/components/booking/BookInsInfoBar";
+import { BookingPartsAlert } from "@/components/booking/BookingPartsAlert";
+import { useCalendarPartsAlerts } from "@/hooks/use-calendar-parts-alerts";
 import { StatusBadge } from "@/components/booking/StatusBadge";
 import { isBookInCompleted, resolveBookInStatus } from "@/lib/book-in-status";
 
@@ -959,6 +960,8 @@ function CalendarPage() {
     },
   });
 
+  const partsAlerts = useCalendarPartsAlerts(bookings);
+
   // Daily notes for the visible range
   const dailyNotesQ = useDailyNotesRange(
     format(visibleRange.start, "yyyy-MM-dd"),
@@ -1420,6 +1423,7 @@ function CalendarPage() {
                                 ? `${b.motorcycles.make ?? ""} ${b.motorcycles.model ?? ""}`.trim()
                                 : (b.customers?.first_name ?? "Booking")}
                             </span>
+                            <BookingPartsAlert parts={partsAlerts.get(b.id) ?? []} compact />
                             {b.assigned_tech_id && (
                               <span
                                 className="ml-auto shrink-0 grid h-3 w-3 place-items-center rounded-full bg-primary text-[0.5rem] font-black text-primary-foreground"
@@ -1595,6 +1599,7 @@ function CalendarPage() {
                               <div id={`booking-${item.id}`} className="contents">
                                 <BookInCard
                                   booking={item.booking}
+                                  partsAlert={partsAlerts.get(item.booking.id) ?? []}
                                   dense
                                   draggable={!isBookInCompleted(item.booking)}
                                   onDragStart={(e) => {
@@ -1639,14 +1644,6 @@ function CalendarPage() {
             })}
           </div>
         </div>
-      )}
-
-      {/* BOTTOM OPERATIONAL INFORMATION AREA */}
-      {viewMode === "week" && (
-        <BookInsInfoBar
-          bookings={bookings}
-          onOpenBooking={setSelectedBooking}
-        />
       )}
 
       {/* BOOKING QUICK-VIEW POPUP */}
