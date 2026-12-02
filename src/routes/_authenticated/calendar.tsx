@@ -37,6 +37,7 @@ import {
 import { BookingPartsSection } from "@/components/parts/BookingPartsSection";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { MotorcycleDetailsEditor } from "@/components/booking/MotorcycleDetailsEditor";
 import { CustomerSuggestionInput } from "@/components/booking/CustomerSuggestionInput";
 import { matchingCustomers } from "@/lib/customer-search";
 import { bookingCopySeed } from "@/lib/booking-copy";
@@ -380,7 +381,7 @@ function CalendarPage() {
       let refreshCarjam = false;
       // 1) Check the workshop's own records first — saves a Carjam lookup.
       const local = await findLocalBikeByRego(plate);
-      if (local) {
+      if (local && !qBikeId) {
         const missing = localBikeMissingFields(local);
         const expiryIssues = localBikeExpiryIssues(local);
         if (local.make) setQBikeMake(String(local.make));
@@ -774,15 +775,22 @@ function CalendarPage() {
           .single();
         if (bErr) throw bErr;
         bikeId = bike.id;
-      } else if (qCarjamFetched) {
-        const patch: Record<string, any> = {};
-        if (String(qVin ?? "").trim()) patch.vin = String(qVin ?? "").trim().toUpperCase();
-        if (String(qBikeColor ?? "").trim()) patch.color = String(qBikeColor ?? "").trim();
-        if (qWofExpiry) patch.wof_expiry = qWofExpiry;
-        if (qRegoExpiry) patch.rego_expiry = qRegoExpiry;
-        if (Object.keys(patch).length) {
-          await (supabase as any).from("motorcycles").update(patch).eq("id", bikeId);
+      } else {
+        const patch: Record<string, any> = {
+          make: String(qBikeMake ?? "").trim(),
+          model: String(qBikeModel ?? "").trim(),
+          year: qBikeYear ? Number(qBikeYear) : null,
+          rego: qNoRego ? null : qBikeRego.trim().toUpperCase().replace(/\s+/g, "") || null,
+        };
+        if (qCarjamFetched) {
+          if (String(qVin ?? "").trim()) patch.vin = String(qVin ?? "").trim().toUpperCase();
+          if (String(qBikeColor ?? "").trim()) patch.color = String(qBikeColor ?? "").trim();
+          if (qWofExpiry) patch.wof_expiry = qWofExpiry;
+          if (qRegoExpiry) patch.rego_expiry = qRegoExpiry;
         }
+        const { error: bikeError } = await (supabase as any).from("motorcycles").update(patch).eq("id", bikeId).select("id").single();
+        if (bikeError) throw bikeError;
+        void refreshContacts(qc);
       }
 
       const remItems = qReminders.filter((r) => r.selected && r.description.trim());
@@ -1663,7 +1671,7 @@ function CalendarPage() {
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
               transition={{ duration: 0.15 }}
               onClick={(e) => e.stopPropagation()}
-              className={`card-surface w-full ${bookingView === "summary" ? "max-w-5xl" : "max-w-md"} max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 space-y-4 relative`}
+              className={`card-surface w-full ${bookingView === "summary" ? "max-w-5xl" : "max-w-2xl"} max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 space-y-4 relative`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="text-[0.625rem] uppercase tracking-[0.25em] text-muted-foreground">
@@ -2305,35 +2313,14 @@ function CalendarPage() {
                           <BikeIcon className="h-3 w-3" /> Motorcycle assigned
                         </div>
                         <div className="text-sm font-semibold">{bike}</div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[0.625rem] uppercase tracking-wider text-muted-foreground shrink-0">
-                            Rego
-                          </span>
-                          <input
-                            key={`rego-${b.motorcycle_id}`}
-                            type="text"
-                            defaultValue={b.motorcycles?.rego ?? ""}
-                            placeholder="Registration"
-                            disabled={!b.motorcycle_id}
-                            onBlur={async (e) => {
-                              const v = e.target.value.trim();
-                              if (!b.motorcycle_id) return;
-                              if ((v || null) === (b.motorcycles?.rego ?? null)) return;
-                              const { error } = await supabase
-                                .from("motorcycles")
-                                .update({ rego: v || null })
-                                .eq("id", b.motorcycle_id);
-                              if (error) return toast.error(error.message);
-                              patchSelected({
-                                motorcycles: { ...(b.motorcycles ?? {}), rego: v || null },
-                              });
-                              qc.invalidateQueries({ queryKey: ["calendar-bookings"] });
-                              void refreshContacts(qc);
-                              toast.success("Rego updated");
-                            }}
-                            className="flex-1 rounded-md border border-border bg-background px-2 py-1 text-sm uppercase focus:border-primary/60 outline-none disabled:opacity-50"
+                        {b.motorcycle_id && b.motorcycles && (
+                          <MotorcycleDetailsEditor
+                            motorcycleId={b.motorcycle_id}
+                            bike={b.motorcycles}
+                            bookingId={b.id}
+                            onSaved={(patch) => patchSelected({ ...patch, motorcycles: { ...b.motorcycles, ...patch } })}
                           />
-                        </div>
+                        )}
                         <div>
                           <div className="text-[0.625rem] uppercase tracking-wider text-muted-foreground mb-1">
                             Change motorcycle
@@ -2932,15 +2919,18 @@ function CalendarPage() {
                           disabled={qNoRego}
                           className="flex-1 min-w-0 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm uppercase tracking-wider focus:border-primary/60 focus:outline-none disabled:opacity-50"
                         />
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="sm"
                           onClick={fetchQuickFromRego}
                           disabled={lookingUpRego || !qBikeRego.trim() || qNoRego}
                           title="Fetch from Carjam"
                           className="shrink-0 rounded-lg border border-border bg-background/60 px-2 text-xs hover:bg-primary/10 disabled:opacity-50"
                         >
                           <Sparkles className="h-3.5 w-3.5" />
-                        </button>
+                          {lookingUpRego ? "…" : "CarJam"}
+                        </Button>
                       </div>
                       <label className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
                         <input

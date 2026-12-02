@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { MotorcycleDetailsEditor } from "@/components/booking/MotorcycleDetailsEditor";
 import { CustomerSuggestionInput } from "@/components/booking/CustomerSuggestionInput";
 import { matchingCustomers } from "@/lib/customer-search";
 import { Input } from "@/components/ui/input";
@@ -780,6 +781,7 @@ function NewBooking() {
             )}
           </div>
           {bike ? (
+            <div className="space-y-3">
             <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-3">
               <span className="grid h-10 w-10 place-items-center rounded-lg bg-background">
                 <BikeIcon className="h-5 w-5 text-primary" />
@@ -791,6 +793,8 @@ function NewBooking() {
                   {bike.vin ? ` · VIN ${bike.vin.slice(-6)}` : ""}
                 </div>
               </div>
+            </div>
+            <MotorcycleDetailsEditor motorcycleId={bike.id} bike={bike} onSaved={(patch) => setWof(patch.wof_expiry ?? "")} />
             </div>
           ) : (
             <>

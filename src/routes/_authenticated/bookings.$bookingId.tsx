@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { MotorcycleDetailsEditor } from "@/components/booking/MotorcycleDetailsEditor";
 import {
   ArrowLeft,
   Calendar,
@@ -17,8 +18,6 @@ import {
   CheckCircle,
   RotateCcw,
   Mail,
-  Search,
-  ShieldCheck,
 } from "lucide-react";
 import { lookupRego } from "@/lib/rego-lookup.functions";
 import { saveCarjamDataToBike } from "@/lib/rego-local-lookup";
@@ -61,7 +60,6 @@ function BookingDetail() {
   const [loanOpen, setLoanOpen] = useState(false);
   const [sendingInvite, setSendingInvite] = useState(false);
   const [cancellingInvite, setCancellingInvite] = useState(false);
-  const [fetchingRego, setFetchingRego] = useState(false);
 
   async function fetchRegoFromCarjam() {
     const plate = b?.motorcycles?.rego;
@@ -69,7 +67,6 @@ function BookingDetail() {
       toast.error("This bike has no rego plate on file.");
       return;
     }
-    setFetchingRego(true);
     try {
       const r = await lookupRego({ data: { rego: plate } });
       if (b.motorcycle_id) {
@@ -93,8 +90,6 @@ function BookingDetail() {
       });
     } catch (err: any) {
       toast.error(err?.message ?? "CarJam lookup failed");
-    } finally {
-      setFetchingRego(false);
     }
   }
 
@@ -389,43 +384,6 @@ function BookingDetail() {
         <InfoRow icon={FileText} label="Status" value={b.status} />
       </div>
 
-      <div className="card-surface p-4 flex items-center gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-muted">
-          <ShieldCheck className="h-4 w-4 text-primary" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="text-[0.625rem] uppercase tracking-wider text-muted-foreground">
-            Number plate · WOF / Rego
-          </div>
-          <div className="text-sm font-semibold truncate">
-            {b.motorcycles?.rego || "No plate on file"}
-          </div>
-          <div className="text-xs text-muted-foreground truncate">
-            {(() => {
-              const fmtD = (iso?: string | null) =>
-                iso ? iso.split("-").reverse().join("/") : null;
-              const wof = fmtD(b.motorcycles?.wof_expiry ?? b.wof_expiry);
-              const rego = fmtD(b.motorcycles?.rego_expiry);
-              const parts = [
-                wof ? `WOF ${wof}` : "WOF —",
-                rego ? `Rego ${rego}` : "Rego —",
-              ];
-              return parts.join(" · ");
-            })()}
-          </div>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={fetchRegoFromCarjam}
-          disabled={fetchingRego || !b.motorcycles?.rego}
-          title="Fetch WOF and rego expiry from CarJam and update this bike"
-        >
-          <Search className="h-4 w-4 mr-1.5" />
-          {fetchingRego ? "Fetching…" : "Fetch CarJam"}
-        </Button>
-      </div>
-
       <ChangeCustomerCard booking={b} />
 
       <div className="card-surface p-4 space-y-2">
@@ -465,7 +423,9 @@ function BookingDetail() {
         )}
       </div>
 
-      <EditBikeCard booking={b} />
+      {b.motorcycle_id && b.motorcycles && (
+        <MotorcycleDetailsEditor motorcycleId={b.motorcycle_id} bike={b.motorcycles} bookingId={b.id} />
+      )}
 
       <BookingPartsSection booking={b} />
 
@@ -623,80 +583,3 @@ function InfoRow({
   );
 }
 
-// Editable bike details (year / make / model) — saves on blur, updates everywhere.
-function EditBikeCard({ booking }: { booking: any }) {
-  const qc = useQueryClient();
-  const m = booking.motorcycles;
-  const [year, setYear] = useState(m?.year ? String(m.year) : "");
-  const [make, setMake] = useState(m?.make ?? "");
-  const [model, setModel] = useState(m?.model ?? "");
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    setYear(m?.year ? String(m.year) : "");
-    setMake(m?.make ?? "");
-    setModel(m?.model ?? "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [m?.id]);
-
-  if (!booking.motorcycle_id || !m) return null;
-
-  async function save(field: "year" | "make" | "model", value: string) {
-    const trimmed = value.trim();
-    const current =
-      field === "year" ? (m.year ? String(m.year) : "") : (m[field] ?? "");
-    if (trimmed === current) return;
-    setSaving(true);
-    const patch: any =
-      field === "year" ? { year: trimmed ? Number(trimmed) || null : null } : { [field]: trimmed || null };
-    const { error } = await supabase
-      .from("motorcycles")
-      .update(patch)
-      .eq("id", booking.motorcycle_id);
-    setSaving(false);
-    if (error) return toast.error(error.message);
-    qc.invalidateQueries({ queryKey: ["booking", booking.id] });
-    qc.invalidateQueries({ queryKey: ["calendar-bookings"] });
-    qc.invalidateQueries({ queryKey: ["booking-customer-bikes", booking.customer_id] });
-    toast.success("Bike details updated");
-  }
-
-  const inputCls =
-    "w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm focus:border-primary/60 outline-none";
-
-  return (
-    <div className="card-surface p-4 space-y-2">
-      <div className="text-[0.625rem] uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-        <BikeIcon className="h-3 w-3" /> Edit bike details
-        {saving && <span className="text-primary">saving…</span>}
-      </div>
-      <div className="grid grid-cols-[5rem_1fr_1fr] gap-2">
-        <input
-          value={year}
-          onChange={(e) => setYear(e.target.value)}
-          onBlur={() => save("year", year)}
-          placeholder="Year"
-          inputMode="numeric"
-          className={inputCls}
-        />
-        <input
-          value={make}
-          onChange={(e) => setMake(e.target.value)}
-          onBlur={() => save("make", make)}
-          placeholder="Make (e.g. Kawasaki)"
-          className={inputCls}
-        />
-        <input
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-          onBlur={() => save("model", model)}
-          placeholder="Model (e.g. ZR 1000)"
-          className={inputCls}
-        />
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Fixes what CarJam brought in — saves automatically when you leave the field.
-      </p>
-    </div>
-  );
-}
