@@ -31,3 +31,4 @@
 - Create insurance calendar references through the claim job-link trigger using the job creation date in Pacific/Auckland and existing booking RLS; locking the job prevents duplicate references and makes claim linking atomic.
 - Use job-card-policy for collision/insurance tracking layouts, and route their invoice creation to the linked insurance estimate so logged time does not replace approved quote prices.
 - Calendar parts alerts use shared reminder rules and booking parts, with one requirements query for visible bookings; saved decisions override inference and indicators never create orders.
+- Calendar alert clicks open a booking-scoped parts dialog; explicit order actions reuse booking_parts, statusPatch and shared parts invalidation rather than separate tracking records.

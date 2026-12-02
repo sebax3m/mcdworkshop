@@ -1,4 +1,5 @@
 # Task roadmap
+- [x] Open a booking-scoped parts window from calendar alerts, showing potential parts and supporting add-to-order, already-ordered and mark-ordered actions in place; verified real popup, desktop/mobile/month view, temporary Tyres/Battery order actions, reload persistence without duplicates and edit dialog. Temporary records removed; 19 tests pass.
 - [x] Remove Parts Watch and show prominent parts-order alerts on week/month calendar book-ins without routine Engine Oil suggestions; verified real Tyres alert and opening its Parts section, desktop/month/mobile rendering, and order-state regression tests.
 - [x] Replace calendar legends with Parts Watch for the displayed week's book-ins, infer needed parts from services/instructions, and connect confirmed suggestions to existing Parts Orders; verified Tyres confirmation, reload, linked book-in and Parts Orders, and mobile layout. Temporary verification records removed.
 - [x] Automatically create a same-day calendar reference for insurance job cards, including job 378; verified real creation via the UI, calendar readback, NZ midnight date and duplicate-link prevention; temporary records removed.

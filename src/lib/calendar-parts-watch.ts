@@ -20,6 +20,10 @@ export type WatchPart = { id: string; description: string; status: string; suppl
 export type WatchRequirement = { id: string; booking_id: string; description: string; status: string; booking_part_id: string | null };
 export type WatchItem = { booking: WatchBooking; description: string; status: string; part?: WatchPart; requirement?: WatchRequirement };
 
+export function newCalendarPartOrder(bookingId: string, description: string, ordered: boolean, today = new Date().toISOString().slice(0, 10)) {
+  return { booking_id: bookingId, description, qty_required: 1, status: ordered ? "ordered" : "needs_ordering", ...(ordered ? { ordered_at: today } : {}) };
+}
+
 const normalized = (text: string) => text.toLowerCase().replace(/tires?/g, "tyre").replace(/tyres/g, "tyre").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 const matches = (a: string, b: string) => {
   const left = normalized(a);

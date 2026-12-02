@@ -68,6 +68,7 @@ import { NoteDialog } from "@/components/booking/NoteDialog";
 import { BookInCard, CapacityBadge } from "@/components/booking/BookInCard";
 import { CalendarDayHeader } from "@/components/booking/CalendarDayHeader";
 import { BookingPartsAlert } from "@/components/booking/BookingPartsAlert";
+import { BookingPartsDialog } from "@/components/booking/BookingPartsDialog";
 import { useCalendarPartsAlerts } from "@/hooks/use-calendar-parts-alerts";
 import { StatusBadge } from "@/components/booking/StatusBadge";
 import { isBookInCompleted, resolveBookInStatus } from "@/lib/book-in-status";
@@ -220,6 +221,7 @@ function CalendarPage() {
   const [draggingNoteId, setDraggingNoteId] = useState<string | null>(null);
   const [dropHint, setDropHint] = useState<{ dayKey: string; index: number } | null>(null);
   const [selectedBooking, setSelectedBooking] = useState<any | null>(null);
+  const [partsBooking, setPartsBooking] = useState<any | null>(null);
   const [hiddenCompleted, setHiddenCompleted] = useState<Record<string, boolean>>({});
   const [loanEditBookingId, setLoanEditBookingId] = useState<string | null>(null);
   const [wofPanelOpen, setWofPanelOpen] = useState(false);
@@ -1423,7 +1425,7 @@ function CalendarPage() {
                                 ? `${b.motorcycles.make ?? ""} ${b.motorcycles.model ?? ""}`.trim()
                                 : (b.customers?.first_name ?? "Booking")}
                             </span>
-                            <BookingPartsAlert parts={partsAlerts.get(b.id) ?? []} compact />
+                            <BookingPartsAlert parts={partsAlerts.get(b.id) ?? []} compact onClick={() => setPartsBooking(b)} />
                             {b.assigned_tech_id && (
                               <span
                                 className="ml-auto shrink-0 grid h-3 w-3 place-items-center rounded-full bg-primary text-[0.5rem] font-black text-primary-foreground"
@@ -1600,6 +1602,7 @@ function CalendarPage() {
                                 <BookInCard
                                   booking={item.booking}
                                   partsAlert={partsAlerts.get(item.booking.id) ?? []}
+                                  onPartsClick={() => setPartsBooking(item.booking)}
                                   dense
                                   draggable={!isBookInCompleted(item.booking)}
                                   onDragStart={(e) => {
@@ -1645,6 +1648,8 @@ function CalendarPage() {
           </div>
         </div>
       )}
+
+      {partsBooking && <BookingPartsDialog booking={partsBooking} onClose={() => setPartsBooking(null)} />}
 
       {/* BOOKING QUICK-VIEW POPUP */}
       <AnimatePresence>

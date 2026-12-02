@@ -1,16 +1,19 @@
 import { CircleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
-export function BookingPartsAlert({ parts, compact = false }: { parts: string[]; compact?: boolean }) {
+export function BookingPartsAlert({ parts, compact = false, onClick }: { parts: string[]; compact?: boolean; onClick?: (() => void) | undefined }) {
   if (!parts.length) return null;
+  const content = <><CircleAlert className={compact ? "h-4 w-4" : "h-5 w-5"} strokeWidth={3} />{!compact && <span className="hidden text-[0.625rem] font-bold uppercase sm:inline">Parts to order</span>}</>;
+  const className = compact ? "h-5 w-5 shrink-0 rounded-full bg-service-red p-0 text-background hover:bg-service-red/80" : "h-auto shrink-0 gap-1.5 rounded-md border border-service-red/60 bg-service-red/15 px-2 py-1 text-service-red hover:bg-service-red/25";
+  if (onClick) return <Button type="button" variant="ghost" className={className} aria-label={`Parts to order: ${parts.join(", ")}`} title="View parts to order" onClick={(event) => { event.stopPropagation(); onClick(); }} onKeyDown={(event) => event.stopPropagation()}>{content}</Button>;
   return (
     <span
       role="img"
       aria-label={`Parts to order: ${parts.join(", ")}`}
       title={`Check parts before this book-in: ${parts.join(", ")}`}
-      className={compact ? "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-service-red text-background" : "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-service-red/60 bg-service-red/15 px-2 py-1 text-service-red"}
+      className={`inline-flex items-center justify-center ${className}`}
     >
-      <CircleAlert className={compact ? "h-4 w-4" : "h-5 w-5"} strokeWidth={3} />
-      {!compact && <span className="hidden text-[0.625rem] font-bold uppercase sm:inline">Parts to order</span>}
+      {content}
     </span>
   );
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { calendarPartsWatch, calendarPartsAlerts, type WatchBooking, type WatchPart } from "./calendar-parts-watch";
+import { calendarPartsWatch, calendarPartsAlerts, newCalendarPartOrder, type WatchBooking, type WatchPart } from "./calendar-parts-watch";
 
 const booking: WatchBooking = { id: "tyre-booking", scheduled_date: "2026-12-03", service_type: "Tyres", status: "booked" };
 test("a Tyres book-in is detected without creating an order", () => {
@@ -40,4 +40,10 @@ test("routine service templates alone do not imply a parts order", () => {
 test("Tyres alerts clear after ordering and remain for parts still to order", () => {
   for (const status of ["ordered", "shipped", "arrived", "cancelled"]) assert.equal(calendarPartsAlerts([booking], new Map([[booking.id, [{ id: "p", description: "Tyres", status }]]]), []).size, 0);
   assert.deepEqual(calendarPartsAlerts([booking], new Map([[booking.id, [{ id: "p", description: "Tyres", status: "needs_ordering" }]]]), []).get(booking.id), ["Tyres"]);
+});
+test("To order creates a pending Tyres record for this book-in, without an order date", () => {
+  assert.deepEqual(newCalendarPartOrder("tyre-booking", "Tyres", false, "2026-12-02"), { booking_id: "tyre-booking", description: "Tyres", qty_required: 1, status: "needs_ordering" });
+});
+test("Already ordered records Tyres as ordered with an order date", () => {
+  assert.deepEqual(newCalendarPartOrder("tyre-booking", "Tyres", true, "2026-12-02"), { booking_id: "tyre-booking", description: "Tyres", qty_required: 1, status: "ordered", ordered_at: "2026-12-02" });
 });
