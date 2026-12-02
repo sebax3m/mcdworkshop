@@ -33,6 +33,9 @@ export function CalendarDayHeader({
 
   return (
     <div className="space-y-1.5">
+      {today && (
+        <div className="-mx-2 -mt-2 mb-1 h-[6px] bg-primary" aria-hidden="true" />
+      )}
       <button
         type="button"
         onClick={onClick}

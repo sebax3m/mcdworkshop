@@ -1334,7 +1334,7 @@ function CalendarPage() {
                     }}
                     onClick={() => nav({ to: "/book-ins/$date", params: { date: dayKey } })}
                     className={`card-surface p-2 min-h-[160px] flex flex-col cursor-pointer transition-colors hover:ring-1 hover:ring-inset hover:ring-primary/30 ${
-                      today ? "ring-2 ring-inset ring-primary/40" : ""
+                      today ? "bg-[#2f3a46] ring-2 ring-inset ring-primary/50 shadow-[0_0_18px_rgba(220,38,38,0.3)]" : ""
                     } ${isSunday(day) ? "bg-primary/[0.14]" : ""} ${draggingId ? "border-dashed" : ""} ${!inMonth ? "opacity-40" : ""}`}
                   >
                     <div className="flex items-center justify-between gap-1">
@@ -1494,8 +1494,10 @@ function CalendarPage() {
                     if (id) moveBookingToDate(id, day);
                     clearCalendarDrag();
                   }}
-                  className={`rounded-[10px] border border-[color:var(--bookin-line)] bg-[color:var(--bookin-column)] p-2 flex flex-col gap-2 min-h-[220px] sm:min-h-[280px] ${
-                    today ? "border-[#DC2626]" : ""
+                  className={`rounded-[10px] border border-[color:var(--bookin-line)] p-2 flex flex-col gap-2 min-h-[220px] sm:min-h-[280px] ${
+                    today
+                      ? "border-primary/70 bg-[#2f3a46] shadow-[0_0_22px_rgba(220,38,38,0.35)]"
+                      : "bg-[color:var(--bookin-column)]"
                   } ${draggingId || draggingNoteId ? "border-dashed border-primary/40" : ""}`}
                 >
                   {/* Day header: weekday, date, capacity + capacity bar */}
