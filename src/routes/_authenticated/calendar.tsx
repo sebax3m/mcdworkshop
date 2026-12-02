@@ -934,7 +934,7 @@ function CalendarPage() {
       const { data, error } = await supabase
         .from("bookings")
         .select(
-          "id, service_type, service_type_other, scheduled_date, drop_off_time, scheduled_end_time, estimated_hours, status, color, complaints, notes, assigned_tech_id, customer_id, motorcycle_id, confirmed, loan_bike, loan_bike_id, loan_bike_expected_return, bike_arrived, bike_arrived_at, pickup_required, delivery_required, transport_address, job_id, wof_expiry, customers(first_name,last_name,phone,email), motorcycles(id,year,make,model,rego,vin,color,wof_expiry,rego_expiry), loan_bikes(id,name), jobs(id,status)",
+          "id, service_type, service_type_other, scheduled_date, drop_off_time, scheduled_end_time, estimated_hours, status, color, complaints, notes, instructions, parts_required, assigned_tech_id, customer_id, motorcycle_id, confirmed, loan_bike, loan_bike_id, loan_bike_expected_return, bike_arrived, bike_arrived_at, pickup_required, delivery_required, transport_address, job_id, wof_expiry, customers(first_name,last_name,phone,email), motorcycles(id,year,make,model,rego,vin,color,wof_expiry,rego_expiry), loan_bikes(id,name), jobs(id,status)",
         )
         .gte("scheduled_date", format(visibleRange.start, "yyyy-MM-dd"))
         .lte("scheduled_date", format(visibleRange.end, "yyyy-MM-dd"))
@@ -1186,18 +1186,6 @@ function CalendarPage() {
     () => Array.from({ length: 6 }, (_, i) => addDays(weekStart, i)),
     [weekStart],
   );
-
-  const gaugeDay = useMemo(() => {
-    const now = new Date();
-    const inWeek = weekDays.some((d) => isToday(d));
-    const target = inWeek ? now : weekDays[0];
-    const key = format(target, "yyyy-MM-dd");
-    return {
-      booked: (bookings as any[]).filter((b) => b.scheduled_date === key).length,
-      capacity: capacityFor(target),
-      label: format(target, "EEEE d MMM"),
-    };
-  }, [bookings, weekDays, capacityFor]);
 
   const monthDays = useMemo(() => {
     if (viewMode !== "month") return [];
@@ -1656,9 +1644,8 @@ function CalendarPage() {
       {/* BOTTOM OPERATIONAL INFORMATION AREA */}
       {viewMode === "week" && (
         <BookInsInfoBar
-          booked={gaugeDay.booked}
-          capacity={gaugeDay.capacity}
-          dayLabel={gaugeDay.label}
+          bookings={bookings}
+          onOpenBooking={setSelectedBooking}
         />
       )}
 

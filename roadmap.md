@@ -1,4 +1,5 @@
 # Task roadmap
+- [x] Replace calendar legends with Parts Watch for the displayed week's book-ins, infer needed parts from services/instructions, and connect confirmed suggestions to existing Parts Orders; verified Tyres confirmation, reload, linked book-in and Parts Orders, and mobile layout. Temporary verification records removed.
 - [x] Automatically create a same-day calendar reference for insurance job cards, including job 378; verified real creation via the UI, calendar readback, NZ midnight date and duplicate-link prevention; temporary records removed.
 - [x] Simplify collision/insurance job cards by removing damage, work performed and inspection/approval; retain clock, parts, invoice notes, photos and invoice actions. Verified using an admin test account and 15 regression tests; insurance invoice action opens the linked claim estimate.
 - [x] Reduce clock polling to 30 seconds, notifications and recovery to 60 seconds; verified 0 database reads during 65 unfocused seconds and reads resume on focus.

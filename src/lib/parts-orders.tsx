@@ -7,6 +7,7 @@ import { Package } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForeground } from "@/hooks/use-foreground";
+import type { WatchPart } from "@/lib/calendar-parts-watch";
 
 export const SUPPLIERS = ["Darbi", "R2", "F & Davies", "Nationwide", "Eurobike", "Whites", "Others"];
 /** Extra suppliers offered as suggestions (supplier is free text). */
@@ -97,11 +98,10 @@ export function useBookingPartsIndex() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("booking_parts")
-        .select("booking_id, status")
-        .not("booking_id", "is", null)
-        .neq("status", "cancelled");
+        .select("id, booking_id, description, status, supplier, eta")
+        .not("booking_id", "is", null);
       if (error) throw error;
-      const map = new Map<string, { status: string }[]>();
+      const map = new Map<string, WatchPart[]>();
       for (const r of data ?? []) {
         if (!r.booking_id) continue;
         const l = map.get(r.booking_id) ?? [];
