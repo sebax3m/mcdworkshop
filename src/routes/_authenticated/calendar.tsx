@@ -21,7 +21,6 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
-  Clock,
   User as UserIcon,
   X,
   Wrench,
@@ -3480,26 +3479,6 @@ function CalendarPage() {
                     </div>
                   </div>
                 </button>
-                {slotChoice.time === null && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const d = slotChoice.date;
-                      setSlotChoice(null);
-                      setWeekStart(startOfWeek(d, { weekStartsOn: 1 }));
-                      setViewMode("week");
-                    }}
-                    className="flex items-center gap-3 rounded-lg border border-border/60 p-3 text-left hover:bg-primary/5 transition"
-                  >
-                    <Clock className="h-5 w-5 text-muted-foreground" />
-                    <div>
-                      <div className="font-semibold">Open in week view</div>
-                      <div className="text-[0.6875rem] text-muted-foreground">
-                        See the day hour by hour
-                      </div>
-                    </div>
-                  </button>
-                )}
               </div>
               <div className="mt-4 flex justify-end">
                 <button
