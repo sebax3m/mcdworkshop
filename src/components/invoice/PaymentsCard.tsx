@@ -94,7 +94,7 @@ export function PaymentsCard({
 
   const paid = (payments.data ?? []).reduce((a: number, p: any) => a + Number(p.amount || 0), 0);
   const refunded = (refunds.data ?? []).reduce((a: number, r: any) => a + Number(r.amount || 0), 0);
-  const netPaid = Math.max(0, paid - refunded);
+  const netPaid = refundableAmount(paid, refunded);
   const availableRefund = refundableAmount(paid, refunded);
   const outstanding = Math.max(0, Number(total || 0) - paid);
   const meta = invoiceStatusMeta(status, paid || Number(paidAmount || 0), Number(total || 0), refunded);
@@ -227,28 +227,18 @@ export function PaymentsCard({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
         <div>
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">Invoice total</div>
-          <div className="font-display text-lg font-bold">{fmt(total)}</div>
+          <div className="text-xs uppercase tracking-wider text-muted-foreground">Total paid</div>
+          <div className="font-display text-lg font-bold">{fmt(paid)}</div>
         </div>
         <div>
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">Paid</div>
-          <div className="font-display text-lg font-bold text-emerald-400">{fmt(paid)}</div>
-        </div>
-        <div>
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">Refunded</div>
+          <div className="text-xs uppercase tracking-wider text-muted-foreground">Total refunded</div>
           <div className="font-display text-lg font-bold text-primary">{fmt(refunded)}</div>
         </div>
         <div>
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">Net received</div>
+          <div className="text-xs uppercase tracking-wider text-muted-foreground">Final total</div>
           <div className="font-display text-lg font-bold">{fmt(netPaid)}</div>
-        </div>
-        <div>
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">Outstanding</div>
-          <div className={`font-display text-lg font-bold ${outstanding > 0 ? "text-amber-400" : "text-muted-foreground"}`}>
-            {fmt(outstanding)}
-          </div>
         </div>
       </div>
 

@@ -31,6 +31,10 @@ test("a $1,000 paid invoice with a $250 credit retains $750", () => {
   assert.deepEqual(refundDocumentTotals(250), { total: -250, gst: -32.61, subtotal: -217.39 });
 });
 
+test("invoice 01289 retains $59.90 from $184.90 paid less $125 refunded", () => {
+  assert.equal(refundableAmount(184.90, 125), 59.90);
+});
+
 test("a full $1,000 credit reverses the full amount and its GST", () => {
   assert.equal(refundableAmount(1000, 1000), 0);
   assert.deepEqual(refundDocumentTotals(1000), { total: -1000, gst: -130.43, subtotal: -869.57 });

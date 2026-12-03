@@ -33,7 +33,7 @@ import { learnInventoryPrice } from "@/lib/inventory-price-sync";
 import { learnPartNaming } from "@/lib/part-naming-sync";
 import { partDisplay, derivePartNumber } from "@/lib/part-naming";
 import { PaymentsCard, methodLabel } from "@/components/invoice/PaymentsCard";
-import { creditNoteDetails } from "@/lib/invoice-refunds";
+import { creditNoteDetails, refundableAmount } from "@/lib/invoice-refunds";
 
 import {
   AlertDialog,
@@ -2405,60 +2405,30 @@ function InvoiceDetail() {
               const paid = pays.reduce((a: number, p: any) => a + Number(p.amount || 0), 0);
               const refunded = refs.reduce((a: number, r: any) => a + Number(r.amount || 0), 0);
               if (paid <= 0 && refunded <= 0) return null;
-              const balance = Math.max(0, Number(inv.total ?? 0) - paid);
-              const netReceived = Math.max(0, paid - refunded);
+              const netReceived = refundableAmount(paid, refunded);
               return (
                 <div className="mt-1.5 pt-1.5 border-t border-border space-y-0.5">
-                  {pays.map((p: any) => (
-                    <div
-                      key={p.id}
-                      className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6"
-                    >
-                      <div className="flex-1" />
-                      <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4">
-                        <span className="text-muted-foreground">
-                          Paid — {methodLabel(String(p.method))}
-                          {p.paid_on
-                            ? ` ${new Date(p.paid_on).toLocaleDateString("en-GB")}`
-                            : ""}
-                        </span>
-                        <span className="tabular-nums">-${Number(p.amount).toFixed(2)}</span>
-                      </div>
-                    </div>
-                  ))}
-                  {refs.map((r: any) => (
-                    <div key={r.id} className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
-                      <div className="flex-1" />
-                      <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4">
-                        <span className="text-muted-foreground">
-                          Refunded — {methodLabel(String(r.method))} {r.refunded_on ? new Date(r.refunded_on).toLocaleDateString("en-GB") : ""}
-                        </span>
-                        <span className="tabular-nums text-primary">+${Number(r.amount).toFixed(2)}</span>
-                      </div>
-                    </div>
-                  ))}
                   <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
                     <div className="flex-1" />
-                    <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4 font-display font-black">
-                      <span className={balance <= 0 ? "text-emerald-600" : ""}>
-                        {balance <= 0 ? "PAID IN FULL" : "BALANCE DUE"}
-                      </span>
-                      <span
-                        className={`tabular-nums text-base ${balance <= 0 ? "text-emerald-600" : "text-primary"}`}
-                      >
-                        ${balance.toFixed(2)}
-                      </span>
+                    <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4">
+                      <span className="text-muted-foreground">Total paid</span>
+                      <span className="tabular-nums">${paid.toFixed(2)}</span>
                     </div>
                   </div>
-                  {refunded > 0 && (
-                    <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
-                      <div className="flex-1" />
-                      <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4 font-semibold">
-                        <span>NET RECEIVED</span>
-                        <span className="tabular-nums">${netReceived.toFixed(2)}</span>
-                      </div>
+                  <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
+                    <div className="flex-1" />
+                    <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4">
+                      <span className="text-muted-foreground">Total refunded</span>
+                      <span className="tabular-nums text-primary">−${refunded.toFixed(2)}</span>
                     </div>
-                  )}
+                  </div>
+                  <div className="flex flex-col sm:flex-row justify-between gap-1 sm:gap-6">
+                    <div className="flex-1" />
+                    <div className="w-full sm:w-[17rem] flex items-baseline justify-between gap-4 border-t border-border pt-1.5 font-display font-black">
+                      <span>FINAL TOTAL</span>
+                      <span className="tabular-nums text-base">${netReceived.toFixed(2)}</span>
+                    </div>
+                  </div>
                 </div>
               );
             })()}
