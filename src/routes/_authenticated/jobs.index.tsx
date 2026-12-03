@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
+import { JobDetailsPanel } from "@/components/jobs/JobDetailsPanel";
 
 export const Route = createFileRoute("/_authenticated/jobs/")({
   component: JobsList,
@@ -33,6 +34,7 @@ function JobsList() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleteJobId, setDeleteJobId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [openJobId, setOpenJobId] = useState<string | null>(null);
 
   const { data: jobs = [], isLoading } = useQuery({
     queryKey: ["jobs", filter],
@@ -97,7 +99,8 @@ function JobsList() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className={`space-y-5 ${openJobId ? "lg:pr-[470px]" : ""}`}>
+      {openJobId && <JobDetailsPanel jobId={openJobId} onClose={() => setOpenJobId(null)} />}
       <header className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-center">
         <div className="min-w-0">
           <div className="text-xs uppercase tracking-[0.25em] text-muted-foreground">Workshop</div>
@@ -243,9 +246,13 @@ function JobsList() {
                     <X className="h-3.5 w-3.5" />
                   </button>
                 )}
-                <Link to="/jobs/$jobId" params={{ jobId: j.id }} className={baseRowClass}>
+                <button
+                  type="button"
+                  onClick={() => setOpenJobId(j.id)}
+                  className={`${baseRowClass} w-full text-left ${openJobId === j.id ? "border-primary/70 bg-primary/5" : ""}`}
+                >
                   {inner}
-                </Link>
+                </button>
               </div>
             );
           })}
