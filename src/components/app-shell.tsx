@@ -68,6 +68,11 @@ function DockItem({
   return <>{children(setEl, scale)}</>;
 }
 
+const BUSINESS_PATHS = ["/invoices", "/customers", "/bookings", "/clock", "/analytics", "/settings"];
+function menuGroup(to: string): "Workshop" | "Business" {
+  return BUSINESS_PATHS.includes(to) ? "Business" : "Workshop";
+}
+
 export function AppShell() {
   const nav = useNavigate();
   const router = useRouter();
@@ -236,17 +241,19 @@ export function AppShell() {
         className="hidden sm:flex fixed left-0 top-[80px] z-40 w-[220px] h-[calc(100vh-80px)] flex-col border-r border-border/60 bg-card/80 backdrop-blur-xl text-sidebar-foreground"
         style={{ overflow: "visible" }}
       >
-        <div className="px-4 pt-4 pb-2 text-[0.625rem] font-bold uppercase tracking-[0.25em] text-sidebar-foreground/50">
-          Main Menu
-        </div>
         <nav
           ref={sidebarDock.navRef}
           onMouseMove={sidebarDock.onMove}
           onMouseLeave={sidebarDock.onLeave}
-          className="flex-1 flex flex-col gap-1 p-3 pt-1"
+          className="flex-1 flex flex-col gap-1 p-3 pt-0"
           style={{ overflow: "visible" }}
         >
-          {tabs.map((t) => {
+          {(["Workshop", "Business"] as const).map((group) => (
+          <div key={group} className="flex flex-col gap-0.5">
+            <div className="px-3 pt-4 pb-1.5 text-[0.625rem] font-bold uppercase tracking-[0.25em] text-sidebar-foreground/45">
+              {group}
+            </div>
+          {tabs.filter((t) => menuGroup(t.to) === group).map((t) => {
             const active = pathname === t.to || pathname.startsWith(t.to + "/");
             const Icon = t.icon;
             return (
@@ -263,7 +270,7 @@ export function AppShell() {
                       zIndex: scale > 1.01 ? 50 + Math.round(scale * 10) : 1,
                     }}
                     className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium will-change-transform",
+                      "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium will-change-transform",
                       active
                         ? "bg-primary text-primary-foreground"
                         : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent",
@@ -273,7 +280,6 @@ export function AppShell() {
                       className="h-5 w-5 shrink-0"
                       style={{
                         color: active ? undefined : t.color,
-                        filter: `drop-shadow(0 0 6px ${t.color}55)`,
                       }}
                     />
                     <span
@@ -290,6 +296,8 @@ export function AppShell() {
               </DockItem>
             );
           })}
+          </div>
+          ))}
         </nav>
       </aside>
 
