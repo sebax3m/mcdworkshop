@@ -5,6 +5,16 @@ export function refundableAmount(paid: number, refunded: number): number {
   return Math.max(0, roundMoney(Number(paid || 0) - Number(refunded || 0)));
 }
 
+/** The sale total is independent of payments and refunds recorded against it. */
+export function invoicePaymentTotals(total: number, paid: number, refunded: number) {
+  return {
+    invoiceTotal: Number(total || 0),
+    totalPaid: paid,
+    totalRefunded: refunded,
+    netPaid: refundableAmount(paid, refunded),
+  };
+}
+
 export function refundAmountError(amount: number, paid: number, refunded: number): string | null {
   if (!Number.isFinite(amount) || amount <= 0) return "Enter a refund amount greater than zero";
   if (Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-6)

@@ -1,6 +1,18 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { refundableAmount, refundAmountError, refundDocumentTotals, creditNoteReasonError, creditNoteDetails } from "./invoice-refunds";
+import { refundableAmount, refundAmountError, refundDocumentTotals, creditNoteReasonError, creditNoteDetails, invoicePaymentTotals } from "./invoice-refunds";
+
+test("an unpaid $1,000 invoice still shows its $1,000 invoice total", () => {
+  assert.deepEqual(invoicePaymentTotals(1000, 0, 0), {
+    invoiceTotal: 1000, totalPaid: 0, totalRefunded: 0, netPaid: 0,
+  });
+});
+
+test("refunds do not replace the original invoice total with net payments", () => {
+  assert.deepEqual(invoicePaymentTotals(184.90, 184.90, 125), {
+    invoiceTotal: 184.90, totalPaid: 184.90, totalRefunded: 125, netPaid: 59.90,
+  });
+});
 
 test("a $100 payment with a $40 refund leaves exactly $60 refundable", () => {
   assert.equal(refundableAmount(100, 40), 60);

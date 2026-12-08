@@ -39,5 +39,6 @@
 - Booking customer fields share CustomerSuggestionInput and customer-search normalization; selecting a suggestion reuses the saved customer ID to avoid duplicate customers and keeps phone/name matching consistent.
 - Book-in creation and editing share MotorcycleDetailsEditor for existing motorcycles; CarJam results stay in an editable draft until saved, and the edited booking's vehicle snapshot is kept in sync without rewriting historical invoices.
 - Credit notes retain the existing refund status and refund_of_invoice_id linkage for reporting compatibility, use CN numbering and frozen original/customer/motorcycle/job snapshots, and link actual positive invoice_refunds payouts through refund_invoice_id; creation is atomic and never changes original sales or payments.
+- PaymentsCard uses invoicePaymentTotals to keep the stored invoice total separate from net payments; unpaid invoices must not appear to have a zero sale total.
 - Sidebar groups tabs into Workshop/Business via menuGroup() in app-shell.tsx; keeps the main menu scannable as tabs grow.
 - Jobs list opens JobDetailsPanel docked right (no overlay) instead of navigating; Open Job Card goes to the full page, so the list stays usable.

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Banknote, CreditCard, ExternalLink, Landmark, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { refundAmountError, refundableAmount, creditNoteReasonError } from "@/lib/invoice-refunds";
+import { refundAmountError, refundableAmount, creditNoteReasonError, invoicePaymentTotals } from "@/lib/invoice-refunds";
 
 export const PAYMENT_METHODS = [
   { value: "cash", label: "Cash" },
@@ -94,7 +94,7 @@ export function PaymentsCard({
 
   const paid = (payments.data ?? []).reduce((a: number, p: any) => a + Number(p.amount || 0), 0);
   const refunded = (refunds.data ?? []).reduce((a: number, r: any) => a + Number(r.amount || 0), 0);
-  const netPaid = refundableAmount(paid, refunded);
+  const summary = invoicePaymentTotals(total, paid, refunded);
   const availableRefund = refundableAmount(paid, refunded);
   const outstanding = Math.max(0, Number(total || 0) - paid);
   const meta = invoiceStatusMeta(status, paid || Number(paidAmount || 0), Number(total || 0), refunded);
@@ -227,7 +227,11 @@ export function PaymentsCard({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
+        <div>
+          <div className="text-xs uppercase tracking-wider text-muted-foreground">Invoice total (incl GST)</div>
+          <div className="font-display text-lg font-bold text-primary">{fmt(summary.invoiceTotal)}</div>
+        </div>
         <div>
           <div className="text-xs uppercase tracking-wider text-muted-foreground">Total paid</div>
           <div className="font-display text-lg font-bold">{fmt(paid)}</div>
@@ -238,7 +242,7 @@ export function PaymentsCard({
         </div>
         <div>
           <div className="text-xs uppercase tracking-wider text-muted-foreground">Final total</div>
-          <div className="font-display text-lg font-bold">{fmt(netPaid)}</div>
+          <div className="font-display text-lg font-bold">{fmt(summary.netPaid)}</div>
         </div>
       </div>
 

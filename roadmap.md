@@ -1,4 +1,5 @@
 # Task roadmap
+- [x] Restore the invoice total in the top payment summary and verify unpaid and refunded invoices without changing their amounts.
 - [x] Replace refund-invoice wording with credit notes / Supply Correction Information and CN numbering.
 - [x] Freeze copied customer, motorcycle and original invoice details; show the actual refund on the credit note without changing the sale.
 - [x] Convert the existing refund example and verify creation, printing and unchanged original totals.
