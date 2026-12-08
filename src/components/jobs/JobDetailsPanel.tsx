@@ -46,6 +46,26 @@ export function JobDetailsPanel({ jobId, onClose }: { jobId: string; onClose: ()
           photo = null;
         }
       }
+      // No workshop photo yet: fall back to the Garage Library picture of this model.
+      if (!photo && job?.motorcycles?.make && job?.motorcycles?.model) {
+        try {
+          const { data: matched } = await db.rpc("garage_match_model", {
+            p_make: job.motorcycles.make,
+            p_model: job.motorcycles.model,
+            p_year: job.motorcycles.year ? Number(job.motorcycles.year) : null,
+          });
+          if (matched) {
+            const { data: lib } = await db
+              .from("bike_library_models")
+              .select("photo_url")
+              .eq("id", matched)
+              .maybeSingle();
+            if (lib?.photo_url) photo = lib.photo_url;
+          }
+        } catch {
+          /* a library photo is a nicety, never a blocker */
+        }
+      }
       return { job, booking, parts, minutes, photo };
     },
   });

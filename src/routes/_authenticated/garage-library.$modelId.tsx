@@ -16,6 +16,7 @@ import { TechAskPanel } from "@/components/garage/TechAskPanel";
 import { KnowledgeCoverageCard, ModelDocumentsTab } from "@/components/garage/ModelKnowledgeTabs";
 import { TechSpecsTab } from "@/components/garage/TechSpecsTab";
 import { MissingKnowledgeCard, QuickTechSheetButton, TechQuickCards } from "@/components/garage/TechSheet";
+import { ModelPhoto } from "@/components/garage/ModelPhoto";
 import {
   FluidObservationsCard,
   ModelExperienceCard,
@@ -318,17 +319,20 @@ function GarageModelPage() {
         <ArrowLeft className="h-3.5 w-3.5" /> Garage Library
       </Link>
 
-      <header className={`${cardCls} p-4`}>
-        <h1 className="text-lg font-semibold uppercase tracking-wide">{title}</h1>
-        <div className="mt-1 flex flex-wrap gap-3 font-mono text-xs text-muted-foreground">
-          <span>{yearLabel(model)}</span>
-          {model.variant ? <span>{model.variant}</span> : null}
-          {model.engine_cc ? <span>{model.engine_cc}cc</span> : null}
-          <span>{model.cylinders} cyl</span>
+      <header className={`${cardCls} p-4 flex flex-wrap items-start gap-4`}>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-lg font-semibold uppercase tracking-wide">{title}</h1>
+          <div className="mt-1 flex flex-wrap gap-3 font-mono text-xs text-muted-foreground">
+            <span>{yearLabel(model)}</span>
+            {model.variant ? <span>{model.variant}</span> : null}
+            {model.engine_cc ? <span>{model.engine_cc}cc</span> : null}
+            <span>{model.cylinders} cyl</span>
+          </div>
+          <div className="mt-3">
+            <QuickTechSheetButton modelId={modelId} title={title} />
+          </div>
         </div>
-        <div className="mt-3">
-          <QuickTechSheetButton modelId={modelId} title={title} />
-        </div>
+        <ModelPhoto url={model.photo_url} title={title} className="h-28 w-44 rounded-lg" />
       </header>
 
       <Tabs defaultValue="overview">

@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { toast } from "sonner";
 import { logRevision, modelTitle, yearLabel, type ModelRow } from "@/lib/garage-library";
 import { PRIORITY_TIERS, priorityTier } from "@/lib/garage-catalogue";
+import { ModelPhoto } from "@/components/garage/ModelPhoto";
 
 export const Route = createFileRoute("/_authenticated/garage-library/")({
   component: GarageLibraryIndex,
@@ -296,6 +297,7 @@ function GarageLibraryIndex() {
                   params={{ modelId: m.id }}
                   className="flex items-center gap-3 px-4 py-2.5 border-b border-border/60 last:border-0 hover:bg-muted/40"
                 >
+                  <ModelPhoto url={m.photo_url} title={modelTitle(m)} className="h-9 w-14" />
                   <span className="text-sm font-medium">{modelTitle(m)}</span>
                   <span className="font-mono text-xs text-muted-foreground">{yearLabel(m)}</span>
                   {m.engine_cc ? <span className="font-mono text-xs text-muted-foreground">{m.engine_cc}cc</span> : null}
@@ -383,6 +385,7 @@ function GarageLibraryIndex() {
                         params={{ modelId: m.id }}
                         className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-muted/40 border-b border-border/50 last:border-0"
                       >
+                        <ModelPhoto url={m.photo_url} title={`${m.make} ${m.model}`} className="h-8 w-12" />
                         <span className="truncate">{m.model}</span>
                         {m.generation ? (
                           <span className="font-mono text-[0.65rem] text-muted-foreground truncate">{m.generation}</span>
