@@ -227,11 +227,12 @@ export function PaymentsCard({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
-        <div>
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">Invoice total (incl GST)</div>
-          <div className="font-display text-lg font-bold text-primary">{fmt(summary.invoiceTotal)}</div>
-        </div>
+      <div className="rounded-lg border border-primary/25 bg-primary/5 px-4 py-3">
+        <div className="text-xs uppercase tracking-wider text-muted-foreground">Invoice total (incl GST)</div>
+        <div className="font-display text-2xl font-black leading-tight text-primary">{fmt(summary.invoiceTotal)}</div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3 text-sm">
         <div>
           <div className="text-xs uppercase tracking-wider text-muted-foreground">Total paid</div>
           <div className="font-display text-lg font-bold">{fmt(paid)}</div>
