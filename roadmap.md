@@ -1,4 +1,5 @@
 # Task roadmap
+- [ ] Restrict Insurance menu, direct URLs and claim/event data to George; verify authorized and denied access.
 - [x] Restore the invoice total in the top payment summary and verify unpaid and refunded invoices without changing their amounts.
 - [x] Replace refund-invoice wording with credit notes / Supply Correction Information and CN numbering.
 - [x] Freeze copied customer, motorcycle and original invoice details; show the actual refund on the credit note without changing the sale.

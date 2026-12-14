@@ -1,0 +1,2 @@
+CREATE POLICY "Insurance exclusively George" ON public.insurance_claims AS RESTRICTIVE FOR ALL TO authenticated USING ((select auth.uid()) = 'adbc59b6-db6c-4986-af93-3c0ce21ab353'::uuid) WITH CHECK ((select auth.uid()) = 'adbc59b6-db6c-4986-af93-3c0ce21ab353'::uuid);
+CREATE POLICY "Insurance events exclusively George" ON public.insurance_claim_events AS RESTRICTIVE FOR ALL TO authenticated USING ((select auth.uid()) = 'adbc59b6-db6c-4986-af93-3c0ce21ab353'::uuid) WITH CHECK ((select auth.uid()) = 'adbc59b6-db6c-4986-af93-3c0ce21ab353'::uuid);

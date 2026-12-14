@@ -18,6 +18,14 @@ import { refreshContacts } from "@/lib/contacts-cache";
 
 export const Route = createFileRoute("/_authenticated/insurance/new")({
   component: NewClaim,
+  head: () => ({ meta: [
+    { title: "New insurance claim | Motorcycle Doctors" },
+    { name: "description", content: "Create an insurance claim for a Motorcycle Doctors repair." },
+    { property: "og:title", content: "New insurance claim | Motorcycle Doctors" },
+    { property: "og:description", content: "Create an insurance claim for a Motorcycle Doctors repair." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 function NewClaim() {

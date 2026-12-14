@@ -211,6 +211,13 @@
       "when": 1796252647751,
       "tag": "0029_use_credit_notes_for_invoice_refunds",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797220807175,
+      "tag": "0030_restrict_insurance_to_george",
+      "breakpoints": true
     }
   ]
 }

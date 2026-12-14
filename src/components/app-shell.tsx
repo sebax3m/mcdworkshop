@@ -21,6 +21,7 @@ import {
 import { useRef, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { canAccessInsurance } from "@/lib/insurance-access";
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { McdTechProvider } from "@/components/garage/McdTechAssistant";
@@ -76,7 +77,7 @@ function menuGroup(to: string): "Workshop" | "Business" {
 export function AppShell() {
   const nav = useNavigate();
   const router = useRouter();
-  const { fullName, isAdmin, isTechnician, loading: userLoading } = useCurrentUser();
+  const { user, fullName, isAdmin, isTechnician, loading: userLoading } = useCurrentUser();
   const roleLabel = isAdmin ? "Admin" : isTechnician ? "Technician" : "No Role";
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const sidebarDock = useDockMagnify();
@@ -85,7 +86,7 @@ export function AppShell() {
   const isRootPage = pathname === "/" || pathname === "/calendar";
   const showMobileBack = !isRootPage;
 
-  const tabs = isAdmin
+  const roleTabs = isAdmin
     ? [
         { to: "/calendar", label: "Calendar", icon: CalendarDays, color: "#60a5fa" },
 
@@ -114,6 +115,8 @@ export function AppShell() {
         { to: "/clock", label: "Clock", icon: Timer, color: "#34d399" },
         { to: "/settings", label: "Settings", icon: SettingsIcon, color: "#94a3b8" },
       ];
+
+  const tabs = roleTabs.filter((tab) => tab.to !== "/insurance" || canAccessInsurance(user?.id));
 
   async function signOut() {
     await supabase.auth.signOut();
