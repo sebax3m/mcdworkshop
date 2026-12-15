@@ -210,103 +210,55 @@ export function PaymentsCard({
 
   return (
     <div className="card-surface p-4 print:hidden space-y-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <h2 className="font-display text-lg font-bold">Payments</h2>
-          <span className={`rounded-full border px-2.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider ${meta.className}`}>
-            {meta.label}
-          </span>
-        </div>
-        <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={openRefundForm} disabled={payments.isFetching || refunds.isFetching || availableRefund <= 0 || status === "draft"} className="gap-2">
-            <RotateCcw className="h-4 w-4" /> Record refund
-          </Button>
-          <Button size="sm" onClick={openForm} className="gap-2">
-            <Plus className="h-4 w-4" /> Record payment
-          </Button>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-display text-base font-bold">Payments</h2>
+        <span className={`rounded-full border px-2.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider ${meta.className}`}>
+          {meta.label}
+        </span>
       </div>
 
-      <div className="rounded-lg border border-primary/25 bg-primary/5 px-4 py-3">
-        <div className="text-xs uppercase tracking-wider text-muted-foreground">Invoice total (incl GST)</div>
-        <div className="font-display text-2xl font-black leading-tight text-primary">{fmt(summary.invoiceTotal)}</div>
+      <div className="rounded-xl bg-foreground text-background px-4 py-5 text-right shadow-sm">
+        <div className="text-xs font-semibold uppercase tracking-wider opacity-80">Invoice total (incl GST)</div>
+        <div className="mt-2 font-display text-4xl font-black leading-tight tabular-nums">{fmt(summary.invoiceTotal)}</div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3 text-sm">
-        <div>
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">Total paid</div>
-          <div className="font-display text-lg font-bold">{fmt(paid)}</div>
+      <div className="space-y-2 text-sm">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-muted-foreground">Total paid</span>
+          <span className="font-semibold tabular-nums">{fmt(paid)}</span>
         </div>
-        <div>
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">Total refunded</div>
-          <div className="font-display text-lg font-bold text-primary">{fmt(refunded)}</div>
-        </div>
-        <div>
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">Final total</div>
-          <div className="font-display text-lg font-bold">{fmt(summary.netPaid)}</div>
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+          <span className="font-semibold">Balance due</span>
+          <span className={`font-display text-xl font-bold tabular-nums ${outstanding > 0 ? "text-primary" : "text-foreground"}`}>{fmt(outstanding)}</span>
         </div>
       </div>
+      <Button onClick={openForm} className="w-full gap-2">
+        <Plus className="h-4 w-4" /> Record payment
+      </Button>
 
       {open && (
-        <div className="rounded-lg border border-border p-3 grid gap-3 sm:grid-cols-4">
-          <div className="space-y-1">
+        <div className="rounded-lg border border-border p-3 grid gap-3 grid-cols-2">
+          <div className="min-w-0 space-y-1">
             <Label className="text-xs">Amount</Label>
             <Input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </div>
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <Label className="text-xs">Method</Label>
             <select value={method} onChange={(e) => setMethod(e.target.value)} className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm">
               {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
             </select>
           </div>
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <Label className="text-xs">Date</Label>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <Label className="text-xs">Reference (optional)</Label>
             <Input value={reference} onChange={(e) => setReference(e.target.value)} />
           </div>
-          <div className="sm:col-span-4 flex gap-2 justify-end">
+          <div className="col-span-2 flex flex-wrap gap-2 justify-end">
             <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
             <Button size="sm" onClick={addPayment} disabled={saving}>{saving ? "Saving…" : "Save payment"}</Button>
-          </div>
-        </div>
-      )}
-
-      {refundOpen && (
-        <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 grid gap-3 sm:grid-cols-4">
-          <div className="sm:col-span-4">
-            <div className="font-display font-bold">Record refund</div>
-            <p className="text-xs text-muted-foreground">Up to {fmt(availableRefund)} available. Credit note · Supply Correction Information.</p>
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Refund amount</Label>
-            <Input type="number" min="0.01" max={availableRefund} step="0.01" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Method</Label>
-            <select value={refundMethod} onChange={(e) => setRefundMethod(e.target.value)} className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm">
-              {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Date</Label>
-            <Input type="date" value={refundDate} onChange={(e) => setRefundDate(e.target.value)} />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Reference (optional)</Label>
-            <Input value={refundReference} onChange={(e) => setRefundReference(e.target.value)} />
-          </div>
-          <div className="space-y-1 sm:col-span-4">
-            <Label className="text-xs">Reason for credit note</Label>
-            <Input value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Customer returned a part" />
-          </div>
-          <div className="sm:col-span-4 flex gap-2 justify-end">
-            <Button size="sm" variant="ghost" onClick={() => setRefundOpen(false)}>Cancel</Button>
-            <Button size="sm" onClick={addRefund} disabled={saving || payments.isFetching || refunds.isFetching} className="gap-2">
-              <RotateCcw className="h-4 w-4" /> {saving ? "Creating…" : "Save refund & create credit note"}
-            </Button>
           </div>
         </div>
       )}
@@ -327,6 +279,65 @@ export function PaymentsCard({
         {(payments.data ?? []).length === 0 && (
           <p className="text-sm text-muted-foreground">No payments recorded yet — this invoice is unpaid.</p>
         )}
+      </div>
+
+      <section aria-label="Refunds and credit notes" className="border-t border-border pt-4 space-y-3">
+        <div>
+          <h3 className="text-sm font-semibold">Refunds & credit notes</h3>
+          <p className="mt-1 text-xs text-muted-foreground">Only needed when returning a payment.</p>
+        </div>
+        {refunded > 0 && (
+          <div className="space-y-2 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Total refunded</span>
+              <span className="font-semibold tabular-nums">{fmt(refunded)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Final total after refunds</span>
+              <span className="font-semibold tabular-nums">{fmt(summary.netPaid)}</span>
+            </div>
+          </div>
+        )}
+        <Button size="sm" variant="outline" onClick={openRefundForm} disabled={payments.isFetching || refunds.isFetching || availableRefund <= 0 || status === "draft"} className="w-full gap-2">
+          <RotateCcw className="h-4 w-4" /> Record refund
+        </Button>
+      {refundOpen && (
+        <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 grid gap-3 grid-cols-2">
+          <div className="col-span-2">
+            <div className="font-display font-bold">Record refund</div>
+            <p className="text-xs text-muted-foreground">Up to {fmt(availableRefund)} available. Credit note · Supply Correction Information.</p>
+          </div>
+          <div className="min-w-0 space-y-1">
+            <Label className="text-xs">Refund amount</Label>
+            <Input type="number" min="0.01" max={availableRefund} step="0.01" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} />
+          </div>
+          <div className="min-w-0 space-y-1">
+            <Label className="text-xs">Method</Label>
+            <select value={refundMethod} onChange={(e) => setRefundMethod(e.target.value)} className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm">
+              {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </select>
+          </div>
+          <div className="min-w-0 space-y-1">
+            <Label className="text-xs">Date</Label>
+            <Input type="date" value={refundDate} onChange={(e) => setRefundDate(e.target.value)} />
+          </div>
+          <div className="min-w-0 space-y-1">
+            <Label className="text-xs">Reference (optional)</Label>
+            <Input value={refundReference} onChange={(e) => setRefundReference(e.target.value)} />
+          </div>
+          <div className="space-y-1 col-span-2">
+            <Label className="text-xs">Reason for credit note</Label>
+            <Input value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Customer returned a part" />
+          </div>
+          <div className="col-span-2 flex flex-wrap gap-2 justify-end">
+            <Button size="sm" variant="ghost" onClick={() => setRefundOpen(false)}>Cancel</Button>
+            <Button size="sm" onClick={addRefund} disabled={saving || payments.isFetching || refunds.isFetching} className="h-auto whitespace-normal gap-2 py-2">
+              <RotateCcw className="h-4 w-4" /> {saving ? "Creating…" : "Save refund & create credit note"}
+            </Button>
+          </div>
+        </div>
+      )}
+
         {(refunds.data ?? []).map((r: any) => (
           <div key={r.id} className="flex items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
             <span className="grid h-8 w-8 place-items-center rounded-md bg-primary/10 text-primary"><RotateCcw className="h-4 w-4" /></span>
@@ -341,7 +352,7 @@ export function PaymentsCard({
             </Link>
           </div>
         ))}
-      </div>
+      </section>
     </div>
   );
 }

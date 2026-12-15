@@ -17,6 +17,7 @@ import {
   BookOpen,
   Search,
   GripVertical,
+  Wrench,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -566,7 +567,7 @@ function InvoiceDetail() {
     const ro = new ResizeObserver(apply);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [invoice.data?.id]);
 
   /* Rule for every invoice: the sheet always ends exactly on a page boundary,
      so the notes + payment details + TOTAL block stays pinned to the bottom of
@@ -1245,7 +1246,7 @@ function InvoiceDetail() {
 
   return (
     <FixedDocumentContext.Provider value={isRefund}>
-    <div className="space-y-5 mx-auto invoice-page w-full max-w-[220mm]">
+    <div className="space-y-5 mx-auto invoice-page w-full max-w-[1200px]">
       <style>{`
         /* The sheet on screen is a true A4 page (210 x 297mm) including the
            print margins, so what you see is exactly what prints. */
@@ -1369,7 +1370,7 @@ function InvoiceDetail() {
 
 
 
-      <header className="flex items-center gap-3 print:hidden">
+      <header className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 sm:flex print:hidden">
         <button
           onClick={() => nav({ to: "/invoices" })}
           className="grid h-9 w-9 place-items-center rounded-lg border border-border"
@@ -1384,7 +1385,14 @@ function InvoiceDetail() {
             {inv.invoice_number}
           </h1>
         </div>
-        <div className="flex items-center gap-2 flex-wrap justify-end">
+        <div className="col-span-2 flex items-center gap-2 flex-wrap justify-end">
+          {(inv.job_id || (inv.snapshot as any)?.original_job_id) && (
+            <Button asChild variant="outline" className="gap-2">
+              <Link to="/jobs/$jobId" params={{ jobId: inv.job_id ?? (inv.snapshot as any)?.original_job_id }}>
+                <Wrench className="h-4 w-4" /> Job Card
+              </Link>
+            </Button>
+          )}
           <Button
             onClick={emailInvoice}
             variant="outline"
@@ -1430,13 +1438,17 @@ function InvoiceDetail() {
         </div>
       </header>
 
-      {!isQuote && !isRefund && <PaymentsCard
+      <div className={!isQuote && !isRefund ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px] print:block" : "mx-auto max-w-[220mm]"}>
+      {!isQuote && !isRefund && <aside aria-label="Invoice total and payments" className="min-w-0 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-5 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto print:hidden">
+      <PaymentsCard
         invoiceId={invoiceId}
         total={Number(inv.total ?? 0)}
         status={String(inv.status ?? "unpaid")}
         paidAmount={Number(inv.paid_amount ?? 0)}
-      />}
+      />
+      </aside>}
 
+      <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-1">
       <div className="flex items-center justify-end gap-2 print:hidden">
         <span className="text-xs text-muted-foreground tabular-nums">
           {Math.round(screenZoom * 100)}%
@@ -2440,6 +2452,9 @@ function InvoiceDetail() {
       </div>
       </div>
 
+
+      </div>
+      </div>
 
       {inv.refund_of_invoice_id && (
         <div className="print:hidden text-center">
