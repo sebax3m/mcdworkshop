@@ -217,8 +217,8 @@ export function PaymentsCard({
         </span>
       </div>
 
-      <div className="rounded-xl bg-foreground text-background px-4 py-5 text-right shadow-sm">
-        <div className="text-xs font-semibold uppercase tracking-wider opacity-80">Invoice total (incl GST)</div>
+      <div className="rounded-xl bg-invoice-total text-invoice-total-foreground px-4 py-5 text-right shadow-sm">
+        <div className="text-xs font-semibold uppercase tracking-wider">Invoice total (incl GST)</div>
         <div className="mt-2 font-display text-4xl font-black leading-tight tabular-nums">{fmt(summary.invoiceTotal)}</div>
       </div>
 
