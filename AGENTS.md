@@ -43,3 +43,4 @@
 - Sidebar groups tabs into Workshop/Business via menuGroup() in app-shell.tsx; keeps the main menu scannable as tabs grow.
 - Jobs list opens JobDetailsPanel docked right (no overlay) instead of navigating; Open Job Card goes to the full page, so the list stays usable.
 - Insurance access uses a shared account-ID UI predicate and a parent route authorization check, backed by restrictive claim/event RLS; shared workshop tables keep their existing permissions.
+- Public holidays come from nz-holidays (computed NZ + Auckland dates, no table); every path that sets a booking date calls allowHolidayBooking so staff are blocked and admins confirm consistently.

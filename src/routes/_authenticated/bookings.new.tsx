@@ -35,6 +35,8 @@ import {
   validateTimeRange,
 } from "@/lib/booking-conflicts";
 import { refreshContacts } from "@/lib/contacts-cache";
+import { allowHolidayBooking } from "@/lib/nz-holidays";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { lookupRego } from "@/lib/rego-lookup.functions";
 import { findLocalBikeByRego, localBikeExpiryIssues, localBikeMissingFields, saveCarjamDataToBike } from "@/lib/rego-local-lookup";
 
@@ -67,10 +69,13 @@ export const Route = createFileRoute("/_authenticated/bookings/new")({
 // active list is fetched from the DB by useBookingTypes().
 const FALLBACK_SERVICE_TYPES = ["Standard Service", "Other"];
 
+const holidayUi = { ask: (m: string) => window.confirm(m), deny: (m: string) => void toast.error(m) };
+
 function NewBooking() {
   const search = Route.useSearch();
   const nav = useNavigate();
   const qc = useQueryClient();
+  const { isAdmin } = useCurrentUser();
   const today = new Date().toISOString().slice(0, 10);
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [bikeId, setBikeId] = useState<string | null>(null);
@@ -396,6 +401,7 @@ function NewBooking() {
     if (!customer) return toast.error("Pick a customer");
     if (!bike) return toast.error("Pick a motorcycle");
     if (!scheduledDate) return toast.error("Pick a date");
+    if (!allowHolidayBooking(scheduledDate, isAdmin, holidayUi)) return;
     const timeErr = validateTimeRange(dropTime, endTime);
     if (timeErr) {
       setConflictError(timeErr);

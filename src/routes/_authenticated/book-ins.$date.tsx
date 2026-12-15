@@ -22,6 +22,8 @@ import { compareCalendarBookings } from "@/lib/calendar-booking-order";
 import { isBookInCompleted } from "@/lib/book-in-status";
 
 import { toast } from "sonner";
+import { nzPublicHoliday } from "@/lib/nz-holidays";
+import { PublicHolidayBanner } from "@/components/booking/PublicHolidayBanner";
 
 export const Route = createFileRoute("/_authenticated/book-ins/$date")({
   head: () => ({
@@ -172,8 +174,11 @@ function DayView() {
       params: { date: format(addDays(day, delta), "yyyy-MM-dd") },
     });
 
+  const holiday = nzPublicHoliday(dateStr);
+
   return (
     <div className="space-y-4">
+      {holiday && <PublicHolidayBanner name={holiday} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button

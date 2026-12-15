@@ -75,6 +75,8 @@ import { BookingPartsDialog } from "@/components/booking/BookingPartsDialog";
 import { useCalendarPartsAlerts } from "@/hooks/use-calendar-parts-alerts";
 import { StatusBadge } from "@/components/booking/StatusBadge";
 import { isBookInCompleted, resolveBookInStatus } from "@/lib/book-in-status";
+import { allowHolidayBooking, nzPublicHoliday } from "@/lib/nz-holidays";
+import { PublicHolidayBanner } from "@/components/booking/PublicHolidayBanner";
 
 import { LoanBikeDialog } from "@/components/booking/LoanBikeDialog";
 import { AddressAutocomplete, AddressMap } from "@/components/booking/AddressAutocomplete";
@@ -195,6 +197,8 @@ const FALLBACK_SERVICE_TYPES = [
   "Post Bike",
   "Other",
 ];
+
+const holidayUi = { ask: (m: string) => window.confirm(m), deny: (m: string) => void toast.error(m) };
 
 function isSunday(d: Date) {
   return d.getDay() === 0;
@@ -738,6 +742,7 @@ function CalendarPage() {
       Math.max(15, Math.round((Number(qEstHours) || 1) * 60)),
     );
     const dateStr = qEditDate || format(quickSlot.date, "yyyy-MM-dd");
+    if (!allowHolidayBooking(dateStr, isAdmin, holidayUi)) return;
 
     setCreatingQuick(true);
     try {
@@ -1014,6 +1019,7 @@ function CalendarPage() {
   async function moveBooking(bookingId: string, newDate: Date, newTime?: string) {
     const dateStr = format(newDate, "yyyy-MM-dd");
     const current = (bookings as any[]).find((b) => b.id === bookingId);
+    if (current?.scheduled_date !== dateStr && !allowHolidayBooking(dateStr, isAdmin, holidayUi)) return;
     const durationMin = bookingDurationMin(current);
     const startTime =
       newTime ?? (current?.drop_off_time ? String(current.drop_off_time).slice(0, 5) : null);
@@ -1053,6 +1059,7 @@ function CalendarPage() {
     const current = (bookings as any[]).find((b) => b.id === bookingId);
     if (!current || isBookInCompleted(current)) return;
     if (current?.scheduled_date === dateStr) return;
+    if (!allowHolidayBooking(dateStr, isAdmin, holidayUi)) return;
     const count = (bookings as any[]).filter(
       (b) => b.scheduled_date === dateStr && b.id !== bookingId,
     ).length;
@@ -1106,6 +1113,7 @@ function CalendarPage() {
     );
 
     if (changingDay) {
+      if (!allowHolidayBooking(dateStr, isAdmin, holidayUi)) return;
       const cap = capacityFor(day);
       if (cap > 0 && others.length >= cap) {
         if (!isAdmin) {
@@ -1324,6 +1332,7 @@ function CalendarPage() {
                 const full = cap > 0 && dayBookings.length >= cap;
                 const today = isToday(day);
                 const inMonth = isSameMonth(day, monthStart);
+                const holiday = nzPublicHoliday(dayKey);
 
                 return (
                   <motion.div
@@ -1343,7 +1352,7 @@ function CalendarPage() {
                     onClick={() => nav({ to: "/book-ins/$date", params: { date: dayKey } })}
                     className={`card-surface p-2 min-h-[160px] flex flex-col cursor-pointer transition-colors hover:ring-1 hover:ring-inset hover:ring-primary/30 ${
                       today ? "bg-[#2f3a46] ring-2 ring-inset ring-primary/50 shadow-[0_0_18px_rgba(220,38,38,0.3)]" : ""
-                    } ${isSunday(day) ? "bg-primary/[0.14]" : ""} ${draggingId ? "border-dashed" : ""} ${!inMonth ? "opacity-40" : ""}`}
+                    } ${holiday && !today ? "holiday-surface ring-1 ring-inset ring-[color:var(--holiday)]/60" : ""} ${isSunday(day) ? "bg-primary/[0.14]" : ""} ${draggingId ? "border-dashed" : ""} ${!inMonth ? "opacity-40" : ""}`}
                   >
                     <div className="flex items-center justify-between gap-1">
                       <div
@@ -1359,6 +1368,7 @@ function CalendarPage() {
                       </div>
                       <CapacityBadge booked={dayBookings.length} capacity={cap} compact />
                     </div>
+                    {holiday && <PublicHolidayBanner name={holiday} compact />}
                     {(notesByDay.get(dayKey) ?? []).map((n: any) => (
                       <Button
                         key={n.id}
@@ -1486,6 +1496,7 @@ function CalendarPage() {
               };
               const today = isToday(day);
               const cap = capacityFor(day);
+              const holiday = nzPublicHoliday(dayKey);
 
               return (
                 <div
@@ -1505,7 +1516,9 @@ function CalendarPage() {
                   className={`rounded-[10px] border border-[color:var(--bookin-line)] p-2 flex flex-col gap-2 min-h-[220px] sm:min-h-[280px] ${
                     today
                       ? "border-primary/70 bg-[#2f3a46] shadow-[0_0_22px_rgba(220,38,38,0.35)]"
-                      : "bg-[color:var(--bookin-column)]"
+                      : holiday
+                        ? "holiday-surface border-[color:var(--holiday)]/70"
+                        : "bg-[color:var(--bookin-column)]"
                   } ${draggingId || draggingNoteId ? "border-dashed border-primary/40" : ""}`}
                 >
                   {/* Day header: weekday, date, capacity + capacity bar */}
@@ -1521,6 +1534,7 @@ function CalendarPage() {
                       setHiddenCompleted((s) => ({ ...s, [dayKey]: !s[dayKey] }))
                     }
                   />
+                  {holiday && <PublicHolidayBanner name={holiday} />}
 
 
                   {/* Notes and book-ins share the same drop positions. */}
@@ -2195,6 +2209,7 @@ function CalendarPage() {
                                 if (!d) return;
                                 const v = format(d, "yyyy-MM-dd");
                                 if (v === b.scheduled_date) return;
+                                if (!allowHolidayBooking(v, isAdmin, holidayUi)) return;
                                 const { error } = await supabase
                                   .from("bookings")
                                   .update({ scheduled_date: v })

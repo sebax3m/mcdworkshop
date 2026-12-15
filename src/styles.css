@@ -113,6 +113,10 @@
   --bookin-panel: #14181c;
   --bookin-line: #2a2f35;
 
+  /* Public holidays: workshop closed */
+  --holiday: #a78bfa;
+  --holiday-surface: #1d1830;
+
 
 
   /* Job status palette */
@@ -335,4 +339,14 @@
 }
 :root[data-theme="daylight"][data-glow="off"] body {
   background-image: none;
+}
+
+/* Public holiday days in the calendar: tinted and striped so they read as closed. */
+@utility holiday-surface {
+  background-color: var(--holiday-surface);
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--holiday) 14%, transparent) 0 6px,
+    transparent 6px 14px
+  );
 }

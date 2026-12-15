@@ -1,4 +1,5 @@
 # Task roadmap
+- [x] Mark NZ public holidays (incl. Auckland Anniversary) in week, month and day views; only an admin can create or move a book-in onto one, after confirming.
 - [x] Restrict Insurance menu, direct URLs and claim/event data to George; verified George sees records and another administrator is redirected with zero records returned.
 - [x] Restore the invoice total in the top payment summary and verify unpaid and refunded invoices without changing their amounts.
 - [x] Replace refund-invoice wording with credit notes / Supply Correction Information and CN numbering.
