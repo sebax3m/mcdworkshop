@@ -86,7 +86,7 @@
   --primary-foreground: oklch(0.98 0.01 90);
   --invoice-total: oklch(0.324 0.014 264);
   --invoice-total-border: #c91d32;
-  --invoice-total-foreground: oklch(0.58 0.22 25);
+  --invoice-total-foreground: #ffffff;
   --secondary: oklch(0.5 0.08 255);
   --secondary-foreground: oklch(0.97 0.01 90);
   --muted: oklch(0.18 0 0);
