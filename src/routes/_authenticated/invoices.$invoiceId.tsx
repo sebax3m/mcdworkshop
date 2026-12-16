@@ -1143,34 +1143,18 @@ function InvoiceDetail() {
         ? `${customer.first_name ?? ""}`.trim()
         : "there";
     const subject = `${documentLabel} ${inv.invoice_number} from Motorcycle Doctors`;
-    const labourDiscPct = money.labourDiscPct;
-    const labourGross = Number(inv.labour_total).toFixed(2);
-    const labourDiscAmount = money2(
-      Number(inv.labour_total) - money.labourNet,
-    ).toFixed(2);
     const body = [
       `Hi ${name || "there"},`,
       ``,
-      `Please find your ${documentLabel.toLowerCase()} ${inv.invoice_number} below.`,
+      `Thank you for choosing Motorcycle Doctors and trusting us with your motorcycle.`,
       ``,
-      `Bike: ${bike ? fullBike(bike as any) : "—"}`,
-      isInsurance && insurerRef ? `Claim ref: ${insurerRef}` : null,
-      `Issued: ${issuedAt.toLocaleDateString("en-GB")}`,
-      isQuote || isRefund ? null : `Due: ${dueAt.toLocaleDateString("en-GB")}`,
+      `Please find your ${documentLabel.toLowerCase()} ${inv.invoice_number} attached as a PDF, including the full breakdown.`,
       ``,
-      labourDiscPct > 0 ? `Labour (gross): $${labourGross}` : null,
-      labourDiscPct > 0 ? `Labour discount: -$${labourDiscAmount}` : null,
-      `Labour:        $${money.labourNet.toFixed(2)}`,
-      `Parts:         $${money.parts.toFixed(2)}`,
-      money.discount > 0 ? `Discount:      -$${money.discount.toFixed(2)}` : null,
-      `Includes GST:  $${money.gst.toFixed(2)}`,
-      `TOTAL:         $${money.total.toFixed(2)}`,
+      `If you have any questions, simply reply to this email — we're happy to help.`,
       ``,
-      `Thanks,`,
-      `Motorcycle Doctors`,
-    ]
-      .filter(Boolean)
-      .join("\n");
+      `Kind regards,`,
+      `The Motorcycle Doctors team`,
+    ].join("\n");
     if (isInsurance) { toast.error("Email is not available for insurance invoices."); return; }
     emailMutation.reset();
     emailPreparation.current++;
