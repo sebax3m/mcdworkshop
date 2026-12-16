@@ -49,3 +49,4 @@
 
 - Invoice email uses authenticated invoice-scoped server functions and the company Gmail gateway; only admins may override saved recipients, preventing shared mailbox misuse.
 - Email PDF attachments reuse the print-preview renderer and document-pdf generator; require a bounded PDF payload and derive filenames from the authorized invoice server-side to keep documents consistent.
+- Invoice email history is server-written after invoice/recipient authorization; reserve before Gmail, mark sent only on a confirmed message ID, and invalidate invoice-scoped history after sending to prevent false records.

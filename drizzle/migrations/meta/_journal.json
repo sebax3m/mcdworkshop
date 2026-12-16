@@ -218,6 +218,13 @@
       "when": 1797220807175,
       "tag": "0030_restrict_insurance_to_george",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797384948292,
+      "tag": "0031_invoice_email_history",
+      "breakpoints": true
     }
   ]
 }

@@ -2534,6 +2534,51 @@ export type Database = {
         }
         Relationships: []
       }
+      invoice_email_sends: {
+        Row: {
+          created_at: string
+          gmail_message_id: string | null
+          id: string
+          invoice_id: string
+          recipient: string
+          sent_at: string | null
+          sent_by: string
+          status: string
+          subject: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          gmail_message_id?: string | null
+          id?: string
+          invoice_id: string
+          recipient: string
+          sent_at?: string | null
+          sent_by: string
+          status?: string
+          subject: string
+        }
+        Update: {
+          created_at?: string
+          gmail_message_id?: string | null
+          id?: string
+          invoice_id?: string
+          recipient?: string
+          sent_at?: string | null
+          sent_by?: string
+          status?: string
+          subject?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_email_sends_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoice_payments: {
         Row: {
           amount: number

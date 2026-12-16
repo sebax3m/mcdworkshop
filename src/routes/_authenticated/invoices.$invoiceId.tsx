@@ -329,12 +329,26 @@ function InvoiceDetail() {
     mutationFn: sendEmail,
     onSuccess: (result) => {
       if (!result.ok) { toast.error(result.error); return; }
+      qc.invalidateQueries({ queryKey: ["invoice-email-history", invoiceId] });
+      if ("warning" in result && result.warning) toast.warning(result.warning);
       toast.success(`Email sent from ${COMPANY_EMAIL}`);
       setEmailOpen(false);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Email could not be sent."),
   });
   const [addingConsumables, setAddingConsumables] = useState(false);
+  const emailHistory = useQuery({
+    queryKey: ["invoice-email-history", invoiceId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("invoice_email_sends")
+        .select("id, recipient, subject, sent_at")
+        .eq("invoice_id", invoiceId).eq("status", "sent")
+        .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50);
+      if (error) throw error;
+      return data ?? [];
+    },
+    staleTime: 60_000,
+  });
   const [converting, setConverting] = useState(false);
   const [downloadOnOpen, setDownloadOnOpen] = useState(false);
   const consumablesPending = useRef(false);
@@ -1468,6 +1482,19 @@ function InvoiceDetail() {
         status={String(inv.status ?? "unpaid")}
         paidAmount={Number(inv.paid_amount ?? 0)}
       />
+      <section aria-label="Email history" className="card-surface mt-4 space-y-3 p-4">
+        <h2 className="flex items-center gap-2 text-sm font-semibold"><Mail className="h-4 w-4" />Email history</h2>
+        <p className="text-xs text-muted-foreground">Latest 50 confirmed sends from {COMPANY_EMAIL}</p>
+        {emailHistory.isPending ? <p className="text-sm text-muted-foreground">Loading email history…</p>
+          : emailHistory.isError ? <div className="space-y-2"><p role="alert" className="text-sm text-destructive">Unable to load email history.</p><Button variant="outline" size="sm" onClick={() => emailHistory.refetch()}>Retry email history</Button></div>
+          : !emailHistory.data?.length ? <p className="text-sm text-muted-foreground">No recorded email sends yet.</p>
+          : <ul className="max-h-80 space-y-3 overflow-y-auto">{emailHistory.data.map((entry) => <li key={entry.id} className="space-y-1 border-t border-border pt-3 text-sm">
+            <span className="text-xs font-semibold text-primary">Sent</span>
+            <p className="break-all font-medium">{entry.recipient}</p>
+            <p className="break-words text-xs text-muted-foreground">{entry.subject}</p>
+            <time dateTime={entry.sent_at ?? undefined} className="block text-xs text-muted-foreground">{entry.sent_at ? new Date(entry.sent_at).toLocaleString("en-NZ", { timeZone: "Pacific/Auckland", dateStyle: "medium", timeStyle: "short" }) + " (NZ)" : ""}</time>
+          </li>)}</ul>}
+      </section>
       </aside>}
 
       <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-1">

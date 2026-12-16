@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { authorizeInvoiceRecipient, invoiceEmailSchema, invoiceEmailRaw, invoicePdfFilename, MAX_INVOICE_PDF_BYTES } from "./invoice-email";
-import { deliverInvoiceEmail } from "./invoice-email.server";
+import { deliverInvoiceEmail, deliverRecordedInvoiceEmail } from "./invoice-email.server";
 
 const pdfBytes = Buffer.from("%PDF-1.7\nexample invoice\n%%EOF\n");
 const input = { invoiceId: "803c468e-0ce9-4ee4-a930-b74876e22a79", to: "customer@example.com", subject: "Invoice — MCD", message: "Hi José,\nTotal $1300.45 <script>", pdfBase64: pdfBytes.toString("base64"), filename: "MCD-2026-01323.pdf" };
@@ -55,8 +55,34 @@ test("Gmail success is only returned after a message ID is confirmed", async () 
     assert.match(Buffer.from(body.raw, "base64url").toString("utf8"), /Content-Disposition: attachment/);
     return Response.json({ id: "test-message" });
   };
-  assert.deepEqual(await deliverInvoiceEmail(input, { apiKey: "test", connectionKey: "test" }, mock), { ok: true });
+  assert.deepEqual(await deliverInvoiceEmail(input, { apiKey: "test", connectionKey: "test" }, mock), { ok: true, messageId: "test-message" });
   assert.equal(calls, 1);
   const failure: typeof fetch = async () => new Response("insufficient authentication scopes", { status: 403 });
   assert.equal((await deliverInvoiceEmail(input, { apiKey: "test", connectionKey: "test" }, failure)).ok, false);
+});
+test("history records the recipient and only marks Gmail-confirmed emails as sent", async () => {
+  const events: string[] = [];
+  const history = {
+    reserve: async () => { events.push(`reserved:${input.to}`); return "history-id"; },
+    complete: async (id: string, result: Awaited<ReturnType<typeof deliverInvoiceEmail>>) => { events.push(`${id}:${result.ok ? result.messageId : "failed"}`); },
+  };
+  await deliverRecordedInvoiceEmail(input, { apiKey: "test", connectionKey: "test" }, history, async () => { events.push("gmail"); return Response.json({ id: "confirmed" }); });
+  assert.deepEqual(events, [`reserved:${input.to}`, "gmail", "history-id:confirmed"]);
+  events.length = 0;
+  await deliverRecordedInvoiceEmail(input, { apiKey: "test", connectionKey: "test" }, history, async () => Response.json({}));
+  assert.deepEqual(events, [`reserved:${input.to}`, "history-id:failed"]);
+});
+test("failure to reserve history prevents sending; history update failure does not invite resending", async () => {
+  let requests = 0;
+  const mock: typeof fetch = async () => { requests++; return Response.json({ id: "confirmed" }); };
+  await assert.rejects(deliverRecordedInvoiceEmail(input, { apiKey: "test", connectionKey: "test" }, {
+    reserve: async () => { throw new Error("history unavailable"); }, complete: async () => {},
+  }, mock));
+  assert.equal(requests, 0);
+  const result = await deliverRecordedInvoiceEmail(input, { apiKey: "test", connectionKey: "test" }, {
+    reserve: async () => "history-id", complete: async () => { throw new Error("update unavailable"); },
+  }, mock);
+  assert.equal(result.ok, true);
+  assert.match(result.warning ?? "", /do not resend/);
+  assert.equal(requests, 1);
 });
