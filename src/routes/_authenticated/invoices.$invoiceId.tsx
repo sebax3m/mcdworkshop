@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { categoryUnit, guessInventoryCategory } from "@/lib/inventory-categories";
 import { detectServiceKind, tunePriceForMake, tunePartNumberForMake } from "@/lib/service-kinds";
@@ -48,6 +48,12 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
+import { useServerFn } from "@tanstack/react-start";
+import { sendInvoiceEmail } from "@/lib/invoice-email.functions";
+import { COMPANY_EMAIL, invoiceEmailSchema } from "@/lib/invoice-email";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { GST_RATE, displayedPrice, storedPrice, gstBreakdown, pricingNotice } from "@/lib/gst-pricing";
 // Amounts on the invoice are GST-inclusive. The GST line shows the embedded portion.
 const LABOUR_RATE = 130;
@@ -310,6 +316,20 @@ function InvoiceDetail() {
   const qc = useQueryClient();
   const { isAdmin, user } = useCurrentUser();
   const { technicians } = useTechnicians();
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [emailTo, setEmailTo] = useState("");
+  const [emailSubject, setEmailSubject] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
+  const sendEmail = useServerFn(sendInvoiceEmail);
+  const emailMutation = useMutation({
+    mutationFn: sendEmail,
+    onSuccess: (result) => {
+      if (!result.ok) { toast.error(result.error); return; }
+      toast.success(`Email sent from ${COMPANY_EMAIL}`);
+      setEmailOpen(false);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Email could not be sent."),
+  });
   const [addingConsumables, setAddingConsumables] = useState(false);
   const [converting, setConverting] = useState(false);
   const [downloadOnOpen, setDownloadOnOpen] = useState(false);
@@ -628,53 +648,7 @@ function InvoiceDetail() {
         setPreviewOpen(true);
       }
       else if (action === "email") {
-        const inv: any = invoice.data;
-        const customer: any = inv?.customers;
-        const bike: any = inv?.motorcycles;
-        if (inv) {
-          const to = customer?.email ?? "";
-          const name = customer ? `${customer.first_name ?? ""}`.trim() : "there";
-          const isQuote = inv.status === "quote";
-          const subject = `${isQuote ? "Quote" : "Invoice"} ${inv.invoice_number} from Motorcycle Doctors`;
-          const issuedAt = new Date(inv.invoice_date ?? inv.created_at);
-          const dueAt = new Date(issuedAt);
-          dueAt.setDate(dueAt.getDate() + 5);
-
-          const money = invoiceMoney(
-            inv.snapshot as any,
-            Number(inv.labour_total),
-            Number(inv.parts_total),
-          );
-          const labourDiscPct = money.labourDiscPct;
-          const labourGross = Number(inv.labour_total).toFixed(2);
-          const labourDiscAmount = money2(
-            Number(inv.labour_total) - money.labourNet,
-          ).toFixed(2);
-          const bodyLines: (string | null)[] = [
-            `Hi ${name || "there"},`,
-            ``,
-            `Please find your ${isQuote ? "quote" : "invoice"} ${inv.invoice_number} below.`,
-            ``,
-            `Bike: ${bike ? fullBike(bike) : "—"}`,
-            `Issued: ${issuedAt.toLocaleDateString("en-GB")}`,
-            isQuote ? null : `Due: ${dueAt.toLocaleDateString("en-GB")}`,
-            ``,
-            labourDiscPct > 0 ? `Labour (gross): $${labourGross}` : null,
-            labourDiscPct > 0 ? `Labour discount: -$${labourDiscAmount}` : null,
-            `Labour:        $${money.labourNet.toFixed(2)}`,
-            `Parts:         $${money.parts.toFixed(2)}`,
-            money.discount > 0 ? `Discount:      -$${money.discount.toFixed(2)}` : null,
-            `Includes GST:  $${money.gst.toFixed(2)}`,
-            `TOTAL:         $${money.total.toFixed(2)}`,
-            ``,
-            `View online: ${window.location.href}`,
-            ``,
-            `Thanks,`,
-            `Motorcycle Doctors`,
-          ];
-          const body = bodyLines.filter(Boolean).join("\n");
-          window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-        }
+        emailInvoice();
       }
       nav({ to: "/invoices/$invoiceId", params: { invoiceId }, search: {}, replace: true });
     }, 350);
@@ -1187,14 +1161,17 @@ function InvoiceDetail() {
       `Includes GST:  $${money.gst.toFixed(2)}`,
       `TOTAL:         $${money.total.toFixed(2)}`,
       ``,
-      `View online: ${window.location.href}`,
-      ``,
       `Thanks,`,
       `Motorcycle Doctors`,
     ]
       .filter(Boolean)
       .join("\n");
-    window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    if (isInsurance) { toast.error("Email is not available for insurance invoices."); return; }
+    emailMutation.reset();
+    setEmailTo(to);
+    setEmailSubject(subject);
+    setEmailMessage(body);
+    setEmailOpen(true);
   }
 
   async function convertQuote() {
@@ -1246,6 +1223,37 @@ function InvoiceDetail() {
 
   return (
     <FixedDocumentContext.Provider value={isRefund}>
+    <Dialog open={emailOpen} onOpenChange={(open) => { if (!emailMutation.isPending) setEmailOpen(open); }}>
+      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Email {documentLabel.toLowerCase()}</DialogTitle></DialogHeader>
+        <form className="space-y-4" onSubmit={(event) => {
+          event.preventDefault();
+          if (emailMutation.isPending) return;
+          const parsed = invoiceEmailSchema.safeParse({ invoiceId, to: emailTo, subject: emailSubject, message: emailMessage });
+          if (!parsed.success) { toast.error("Enter a valid recipient, subject and message."); return; }
+          emailMutation.mutate({ data: parsed.data });
+        }}>
+          <p className="text-sm text-muted-foreground">From: <strong>{COMPANY_EMAIL}</strong></p>
+          {!customer?.email && <p className="text-sm text-muted-foreground">This customer has no saved email. An administrator can enter the recipient below.</p>}
+          <div className="space-y-2"><Label htmlFor="invoice-email-to">Recipient email</Label>
+            <Input id="invoice-email-to" type="email" required value={emailTo} onChange={(e) => setEmailTo(e.target.value)} disabled={emailMutation.isPending || !isAdmin} />
+          </div>
+          <div className="space-y-2"><Label htmlFor="invoice-email-subject">Subject</Label>
+            <Input id="invoice-email-subject" required maxLength={200} value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} disabled={emailMutation.isPending} />
+          </div>
+          <div className="space-y-2"><Label htmlFor="invoice-email-message">Message preview</Label>
+            <Textarea id="invoice-email-message" required maxLength={20000} rows={12} value={emailMessage} onChange={(e) => setEmailMessage(e.target.value)} disabled={emailMutation.isPending} />
+          </div>
+          <p className="text-xs text-muted-foreground">Sends the summary shown above. No PDF is attached. The recipient is used for this email only.</p>
+          {emailMutation.data && !emailMutation.data.ok && <p role="alert" className="text-sm text-destructive">{emailMutation.data.error}</p>}
+          {emailMutation.error && <p role="alert" className="text-sm text-destructive">{emailMutation.error.message}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" disabled={emailMutation.isPending} onClick={() => setEmailOpen(false)}>Cancel</Button>
+            <Button type="submit" className="red-surface" disabled={emailMutation.isPending || !emailTo.trim()}>{emailMutation.isPending ? "Sending…" : "Send email"}</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
     <div className="space-y-5 mx-auto invoice-page w-full max-w-[1200px]">
       <style>{`
         /* The sheet on screen is a true A4 page (210 x 297mm) including the
@@ -1398,13 +1406,13 @@ function InvoiceDetail() {
           <Button
             onClick={emailInvoice}
             className="red-surface gap-2"
-            disabled={isInsurance || !customer?.email}
+            disabled={isInsurance}
             title={
               isInsurance
                 ? "Email is not available for insurance invoices"
                 : customer?.email
                   ? `Email to ${customer.email}`
-                  : "No email on customer"
+                  : "Enter a recipient email address"
             }
           >
             <Mail className="h-4 w-4" /> Email

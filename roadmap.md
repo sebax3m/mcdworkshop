@@ -1,5 +1,4 @@
 # Task roadmap
-- [x] Apply graphite background and striking red invoice total; verify the open invoice.
-- [x] Move invoice total and payments into a high-contrast right panel, with refunds separated.
-- [x] Add Job Card beside the top print controls.
-- [x] Verify desktop, mobile, payment/refund forms and print preview without changing financial records.
+- [x] Connect invoice Email to company Gmail with authenticated, invoice-scoped sending.
+- [x] Add editable recipient, subject and message preview, including customers without email.
+- [x] Verify email validation, provider handling, and invoice dialog without sending a customer test email.

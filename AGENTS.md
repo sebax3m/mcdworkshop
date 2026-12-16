@@ -46,3 +46,5 @@
 - Public holidays come from nz-holidays (computed NZ + Auckland dates, no table); every path that sets a booking date calls allowHolidayBooking so staff are blocked and admins confirm consistently.
 - Invoice payment controls live in a sticky right-hand panel on desktop and above the sheet on mobile; keep them outside the print sheet so document exports are unchanged.
 - Use dedicated invoice-total color tokens for the payment panel headline so its contrast does not depend on the user's accent setting.
+
+- Invoice email uses authenticated invoice-scoped server functions and the company Gmail gateway; only admins may override saved recipients, preventing shared mailbox misuse.
