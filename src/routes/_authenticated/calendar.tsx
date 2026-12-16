@@ -79,7 +79,7 @@ import { allowHolidayBooking, nzPublicHoliday } from "@/lib/nz-holidays";
 import { PublicHolidayBanner } from "@/components/booking/PublicHolidayBanner";
 
 import { LoanBikeDialog } from "@/components/booking/LoanBikeDialog";
-import { AddressAutocomplete, AddressMap } from "@/components/booking/AddressAutocomplete";
+import { AddressField } from "@/components/booking/AddressField";
 import { useWorkshopCapacity } from "@/hooks/useWorkshopCapacity";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { UndoDeletedBookings } from "@/components/booking/UndoDeletedBookings";
@@ -3108,11 +3108,7 @@ function CalendarPage() {
                     </label>
                     {(qPickup || qDelivery) && (
                       <div className="mt-2 space-y-2 rounded-xl border border-primary/40 bg-primary/5 p-3">
-                        <AddressAutocomplete
-                          value={qTransportAddress}
-                          onChange={setQTransportAddress}
-                        />
-                        <AddressMap address={qTransportAddress} />
+                        <AddressField value={qTransportAddress} onChange={setQTransportAddress} />
                         <textarea
                           value={qTransportNotes}
                           onChange={(e) => setQTransportNotes(e.target.value)}

@@ -25,7 +25,7 @@ import { displayCustomerName } from "@/lib/display";
 import { uploadPhoto } from "@/lib/photos";
 import { useBookingTypes } from "@/hooks/useBookingTypes";
 import { TimeSlotFields } from "@/components/booking/TimeSlotFields";
-import { AddressAutocomplete, AddressMap } from "@/components/booking/AddressAutocomplete";
+import { AddressField } from "@/components/booking/AddressField";
 import { syncBookingCalendarEvent } from "@/lib/google-calendar.functions";
 
 import {
@@ -1175,11 +1175,7 @@ function NewBooking() {
               </label>
               {(pickupRequired || deliveryRequired) && (
                 <div className="space-y-2 pt-1">
-                  <AddressAutocomplete
-                    value={transportAddress}
-                    onChange={setTransportAddress}
-                  />
-                  <AddressMap address={transportAddress} />
+                  <AddressField value={transportAddress} onChange={setTransportAddress} />
                   <Textarea
                     value={transportNotes}
                     onChange={(e) => setTransportNotes(e.target.value)}

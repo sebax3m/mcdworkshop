@@ -1,9 +1,7 @@
-import { Clock, MapPin, Truck } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { MapPin, Truck } from "lucide-react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { RouteMap } from "@/components/booking/AddressAutocomplete";
-import { getEta } from "@/lib/maps.functions";
+import { OpenInMapsLink } from "@/components/booking/AddressField";
 import { cn } from "@/lib/utils";
 
 export type TransportKind = "pickup" | "dropoff" | "both" | null;
@@ -30,7 +28,7 @@ export function transportLabel(kind: TransportKind): string {
 
 /**
  * Blue transport chip — always visible, independent of workflow status.
- * Click opens the address + embedded map + ETA from the workshop, so the card size never changes.
+ * Click opens the saved address with an external Google Maps link; no map data is loaded by the app.
  */
 export function TransportIndicator({
   kind,
@@ -49,18 +47,7 @@ export function TransportIndicator({
         ? "PICK-UP REQUIRED"
         : "DROP-OFF REQUIRED";
 
-  const { data: eta, isLoading } = useQuery({
-    queryKey: ["transport-eta", address],
-    queryFn: async () => {
-      if (!address) return null;
-      return getEta({ data: { destination: address } });
-    },
-    enabled: !!kind && !!address && address.trim().length > 5,
-    staleTime: 5 * 60 * 1000,
-  });
-
   if (!kind) return null;
-
 
   return (
     <Popover>
@@ -96,21 +83,7 @@ export function TransportIndicator({
                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <p className="text-xs leading-snug text-foreground">{address}</p>
               </div>
-              {isLoading ? (
-                <p className="text-xs text-muted-foreground">Calculating ETA…</p>
-              ) : eta ? (
-                <div className="flex items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 p-2 text-xs">
-                  <Clock className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-                  <span className="font-medium text-sky-100">
-                    {eta.formattedDuration}
-                  </span>
-                  <span className="text-sky-300/70">·</span>
-                  <span className="text-sky-200/80">{eta.formattedDistance}</span>
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">ETA unavailable for this address.</p>
-              )}
-              <RouteMap address={address} />
+              <OpenInMapsLink address={address} />
             </>
           ) : (
             <p className="text-xs text-muted-foreground">No address provided.</p>

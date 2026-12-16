@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Truck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { AddressAutocomplete, AddressMap } from "@/components/booking/AddressAutocomplete";
+import { AddressField } from "@/components/booking/AddressField";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
@@ -89,8 +89,7 @@ export function TransportCard({
       </label>
       {(pickup || delivery) && (
         <div className="space-y-2">
-          <AddressAutocomplete value={address} onChange={setAddress} />
-          <AddressMap address={address} />
+          <AddressField value={address} onChange={setAddress} />
           <Textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
