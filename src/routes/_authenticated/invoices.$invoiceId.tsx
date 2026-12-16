@@ -23,7 +23,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { fullBike } from "@/lib/format";
 import logoAsset from "@/assets/motorcycle-doctors-logo.png.asset.json";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { toast } from "sonner";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useTechnicians } from "@/hooks/use-active-technician";
@@ -50,7 +50,7 @@ import {
 
 import { useServerFn } from "@tanstack/react-start";
 import { sendInvoiceEmail } from "@/lib/invoice-email.functions";
-import { COMPANY_EMAIL, invoiceEmailSchema } from "@/lib/invoice-email";
+import { COMPANY_EMAIL, invoiceEmailSchema, invoicePdfBase64, invoicePdfFilename } from "@/lib/invoice-email";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -320,6 +320,10 @@ function InvoiceDetail() {
   const [emailTo, setEmailTo] = useState("");
   const [emailSubject, setEmailSubject] = useState("");
   const [emailMessage, setEmailMessage] = useState("");
+  const [emailPdf, setEmailPdf] = useState("");
+  const [emailPdfError, setEmailPdfError] = useState("");
+  const emailPreparation = useRef(0);
+  const preparationId = emailPreparation.current;
   const sendEmail = useServerFn(sendInvoiceEmail);
   const emailMutation = useMutation({
     mutationFn: sendEmail,
@@ -567,6 +571,7 @@ function InvoiceDetail() {
 
   const [previewOpen, setPreviewOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const getEmailHtml = useCallback(() => sheetRef.current?.outerHTML ?? "", []);
 
   /* Screen-only zoom: fits the A4 sheet to the container by default, but the
      user can zoom in and then scroll/drag the sheet around. Print is untouched. */
@@ -1168,6 +1173,9 @@ function InvoiceDetail() {
       .join("\n");
     if (isInsurance) { toast.error("Email is not available for insurance invoices."); return; }
     emailMutation.reset();
+    emailPreparation.current++;
+    setEmailPdf("");
+    setEmailPdfError("");
     setEmailTo(to);
     setEmailSubject(subject);
     setEmailMessage(body);
@@ -1229,7 +1237,8 @@ function InvoiceDetail() {
         <form className="space-y-4" onSubmit={(event) => {
           event.preventDefault();
           if (emailMutation.isPending) return;
-          const parsed = invoiceEmailSchema.safeParse({ invoiceId, to: emailTo, subject: emailSubject, message: emailMessage });
+          if (!emailPdf) return;
+          const parsed = invoiceEmailSchema.safeParse({ invoiceId, to: emailTo, subject: emailSubject, message: emailMessage, pdfBase64: emailPdf });
           if (!parsed.success) { toast.error("Enter a valid recipient, subject and message."); return; }
           emailMutation.mutate({ data: parsed.data });
         }}>
@@ -1244,16 +1253,36 @@ function InvoiceDetail() {
           <div className="space-y-2"><Label htmlFor="invoice-email-message">Message preview</Label>
             <Textarea id="invoice-email-message" required maxLength={20000} rows={12} value={emailMessage} onChange={(e) => setEmailMessage(e.target.value)} disabled={emailMutation.isPending} />
           </div>
-          <p className="text-xs text-muted-foreground">Sends the summary shown above. No PDF is attached. The recipient is used for this email only.</p>
+          <div className="rounded-md border border-border bg-muted/30 p-3 text-sm" role="status">
+            {emailPdf ? `Attached: ${invoicePdfFilename(inv.invoice_number)}` : emailPdfError ? "PDF could not be prepared" : "Preparing invoice PDF…"}
+          </div>
+          {emailPdfError && <p role="alert" className="text-sm text-destructive">{emailPdfError} Close and reopen Email to try again.</p>}
+          <p className="text-xs text-muted-foreground">Sends the message above with the invoice PDF attached. The recipient is used for this email only.</p>
           {emailMutation.data && !emailMutation.data.ok && <p role="alert" className="text-sm text-destructive">{emailMutation.data.error}</p>}
           {emailMutation.error && <p role="alert" className="text-sm text-destructive">{emailMutation.error.message}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" disabled={emailMutation.isPending} onClick={() => setEmailOpen(false)}>Cancel</Button>
-            <Button type="submit" className="red-surface" disabled={emailMutation.isPending || !emailTo.trim()}>{emailMutation.isPending ? "Sending…" : "Send email"}</Button>
+            <Button type="submit" className="red-surface" disabled={emailMutation.isPending || !emailTo.trim() || !emailPdf}>{emailMutation.isPending ? "Sending…" : "Send email"}</Button>
           </div>
         </form>
       </DialogContent>
     </Dialog>
+    <InvoicePrintPreview
+      open={emailOpen}
+      onOpenChange={() => {}}
+      title={`${documentLabel} ${inv.invoice_number}`}
+      pdfFilename={invoicePdfFilename(inv.invoice_number)}
+      getHtml={getEmailHtml}
+      onPdfReady={async (blob) => {
+        try {
+          const encoded = await invoicePdfBase64(blob);
+          if (emailPreparation.current === preparationId) setEmailPdf(encoded);
+        } catch (error) {
+          if (emailPreparation.current === preparationId) setEmailPdfError(error instanceof Error ? error.message : "Could not prepare invoice PDF");
+        }
+      }}
+      onPdfError={(error) => { if (emailPreparation.current === preparationId) setEmailPdfError(error.message); }}
+    />
     <div className="space-y-5 mx-auto invoice-page w-full max-w-[1200px]">
       <style>{`
         /* The sheet on screen is a true A4 page (210 x 297mm) including the

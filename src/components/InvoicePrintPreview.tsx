@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FileDown, Loader2, Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { downloadDocumentPdf } from "@/lib/document-pdf";
+import { createDocumentPdf, downloadDocumentPdf } from "@/lib/document-pdf";
 import { toast } from "sonner";
 
 /**
@@ -20,6 +20,8 @@ export function InvoicePrintPreview({
   getHtml,
   pdfFilename,
   downloadOnOpen = false,
+  onPdfReady,
+  onPdfError,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -27,9 +29,12 @@ export function InvoicePrintPreview({
   getHtml: () => string;
   pdfFilename?: string;
   downloadOnOpen?: boolean;
+  onPdfReady?: (pdf: Blob) => void;
+  onPdfError?: (error: Error) => void;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const downloadedRef = useRef(false);
+  const preparedRef = useRef(false);
   const [downloading, setDownloading] = useState(false);
   const download = async () => {
     const doc = frameRef.current?.contentDocument;
@@ -59,6 +64,7 @@ export function InvoicePrintPreview({
   useEffect(() => {
     if (open) {
       downloadedRef.current = false;
+      preparedRef.current = false;
       setPrintScale(100);
       setDensity(100);
     }
@@ -395,6 +401,23 @@ ${
     w.__fitInvoice?.();
     w.print();
   };
+
+  if (onPdfReady) return (
+    <iframe ref={frameRef} title={`${title} — email attachment`} aria-hidden="true"
+      className="fixed -left-[10000px] top-0 h-[1200px] w-[900px] border-0"
+      onLoad={async () => {
+        const doc = frameRef.current?.contentDocument;
+        if (!doc?.querySelector(".invoice-sheet") || !pdfFilename || preparedRef.current) return;
+        preparedRef.current = true;
+        try {
+          const pdf = await createDocumentPdf(doc, pdfFilename, true);
+          onPdfReady(pdf.output("blob"));
+        } catch (error) {
+          onPdfError?.(error instanceof Error ? error : new Error("Could not prepare invoice PDF"));
+        }
+      }}
+    />
+  );
 
   return (
     <div

@@ -48,3 +48,4 @@
 - Use dedicated invoice-total color tokens for the payment panel headline so its contrast does not depend on the user's accent setting.
 
 - Invoice email uses authenticated invoice-scoped server functions and the company Gmail gateway; only admins may override saved recipients, preventing shared mailbox misuse.
+- Email PDF attachments reuse the print-preview renderer and document-pdf generator; require a bounded PDF payload and derive filenames from the authorized invoice server-side to keep documents consistent.

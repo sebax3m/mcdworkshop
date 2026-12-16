@@ -1,5 +1,5 @@
 /** Browser-only PDF export of the same styled sheet used by the print preview. */
-export async function downloadDocumentPdf(doc: Document, filename: string) {
+export async function createDocumentPdf(doc: Document, filename: string, compact = false) {
   const sheet = doc.querySelector<HTMLElement>(".invoice-sheet");
   const page = doc.querySelector<HTMLElement>(".invoice-page");
   if (!sheet || !page) throw new Error("Document is not ready");
@@ -43,7 +43,7 @@ export async function downloadDocumentPdf(doc: Document, filename: string) {
       cuts = cutsFor(capacity);
     }
     const canvas = await html2canvas(sheet, { scale: 2, useCORS: true, backgroundColor: null, logging: false });
-    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: compact });
     pdf.setProperties({ title: filename.replace(/\.pdf$/i, ""), author: "Motorcycle Doctors" });
     const renderWidth = Math.min(190, 277 * width / capacity);
     for (let i = 0; i < cuts.length - 1; i++) {
@@ -56,12 +56,17 @@ export async function downloadDocumentPdf(doc: Document, filename: string) {
       const context = slice.getContext("2d");
       if (!context) throw new Error("Could not prepare PDF");
       context.drawImage(canvas, 0, top, canvas.width, slice.height, 0, 0, slice.width, slice.height);
-      pdf.addImage(slice.toDataURL("image/png"), "PNG", 10, 10, renderWidth, slice.height / slice.width * renderWidth);
+      pdf.addImage(compact ? slice.toDataURL("image/jpeg", 0.92) : slice.toDataURL("image/png"), compact ? "JPEG" : "PNG", 10, 10, renderWidth, slice.height / slice.width * renderWidth);
     }
-    pdf.save(filename);
+    return pdf;
   } finally {
     page.style.zoom = previousZoom;
     if (previousMin) sheet.style.setProperty("--sheetmin", previousMin);
     else sheet.style.removeProperty("--sheetmin");
   }
+}
+
+export async function downloadDocumentPdf(doc: Document, filename: string) {
+  const pdf = await createDocumentPdf(doc, filename);
+  pdf.save(filename);
 }

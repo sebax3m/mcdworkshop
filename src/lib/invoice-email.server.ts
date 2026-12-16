@@ -1,14 +1,14 @@
 import { invoiceEmailRaw } from "./invoice-email";
 
 export async function deliverInvoiceEmail(
-  input: { to: string; subject: string; message: string },
+  input: { to: string; subject: string; message: string; pdfBase64: string; filename: string },
   credentials: { apiKey: string; connectionKey: string },
   request: typeof fetch = fetch,
 ) {
   const response = await request("https://connector-gateway.lovable.dev/google_mail/gmail/v1/users/me/messages/send", {
     method: "POST",
     headers: { Authorization: `Bearer ${credentials.apiKey}`, "X-Connection-Api-Key": credentials.connectionKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ raw: invoiceEmailRaw(input.to, input.subject, input.message) }),
+    body: JSON.stringify({ raw: invoiceEmailRaw(input.to, input.subject, input.message, input) }),
   });
   if (!response.ok) {
     const details = await response.text();
