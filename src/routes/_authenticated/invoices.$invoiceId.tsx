@@ -1371,12 +1371,14 @@ function InvoiceDetail() {
 
 
       <header className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 sm:flex print:hidden">
-        <button
+        <Button
           onClick={() => nav({ to: "/invoices" })}
-          className="grid h-9 w-9 place-items-center rounded-lg border border-border"
+          size="icon"
+          aria-label="Back to invoices"
+          className="red-surface"
         >
           <ArrowLeft className="h-4 w-4" />
-        </button>
+        </Button>
         <div className="min-w-0 flex-1">
           <div className="text-xs uppercase tracking-[0.25em] text-muted-foreground">
             {isRefund ? "Credit note" : isQuote ? "Quote" : "Invoice"}
@@ -1387,7 +1389,7 @@ function InvoiceDetail() {
         </div>
         <div className="col-span-2 flex items-center gap-2 flex-wrap justify-end">
           {(inv.job_id || (inv.snapshot as any)?.original_job_id) && (
-            <Button asChild variant="outline" className="gap-2">
+            <Button asChild className="red-surface gap-2">
               <Link to="/jobs/$jobId" params={{ jobId: inv.job_id ?? (inv.snapshot as any)?.original_job_id }}>
                 <Wrench className="h-4 w-4" /> Job Card
               </Link>
@@ -1395,8 +1397,7 @@ function InvoiceDetail() {
           )}
           <Button
             onClick={emailInvoice}
-            variant="outline"
-            className="gap-2"
+            className="red-surface gap-2"
             disabled={isInsurance || !customer?.email}
             title={
               isInsurance
@@ -1408,7 +1409,7 @@ function InvoiceDetail() {
           >
             <Mail className="h-4 w-4" /> Email
           </Button>
-          <Button onClick={() => { setDownloadOnOpen(isQuote); setPreviewOpen(true); }} variant="outline" className="gap-2">
+          <Button onClick={() => { setDownloadOnOpen(isQuote); setPreviewOpen(true); }} className="red-surface gap-2">
             <FileDown className="h-4 w-4" /> {isQuote ? "Download PDF" : "Save PDF"}
           </Button>
           <Button onClick={() => { setDownloadOnOpen(false); setPreviewOpen(true); }} className="red-surface gap-2">
@@ -1417,7 +1418,7 @@ function InvoiceDetail() {
           {canDelete && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="destructive" className="gap-2">
+                <Button className="red-surface gap-2">
                   <Trash2 className="h-4 w-4" /> Delete
                 </Button>
               </AlertDialogTrigger>
