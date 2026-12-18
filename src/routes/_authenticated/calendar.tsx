@@ -74,6 +74,7 @@ import { BookingPartsAlert } from "@/components/booking/BookingPartsAlert";
 import { BookingPartsDialog } from "@/components/booking/BookingPartsDialog";
 import { useCalendarPartsAlerts } from "@/hooks/use-calendar-parts-alerts";
 import { StatusBadge } from "@/components/booking/StatusBadge";
+import { BookingStatusButton } from "@/components/booking/BookingStatusButton";
 import { isBookInCompleted, resolveBookInStatus } from "@/lib/book-in-status";
 import { allowHolidayBooking, nzPublicHoliday } from "@/lib/nz-holidays";
 import { PublicHolidayBanner } from "@/components/booking/PublicHolidayBanner";
@@ -1731,6 +1732,9 @@ function CalendarPage() {
               </div>
 
               <div className="flex flex-wrap gap-2 border-b border-border pb-3">
+                <BookingStatusButton key={selectedBooking.id} booking={selectedBooking} onSaved={(id, patch) => {
+                  setSelectedBooking((prev: any) => prev?.id === id ? { ...prev, ...patch } : prev);
+                }} />
                 <Button variant="outline" size="sm" onClick={() => copyBookingToQuick(false)}>
                   <Copy className="h-4 w-4" /> Duplicate book-in
                 </Button>
